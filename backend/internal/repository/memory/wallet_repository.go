@@ -69,3 +69,18 @@ func (r *walletRepository) ListTransactions(ctx context.Context, userID string) 
 	}
 	return out, nil
 }
+
+func (r *walletRepository) AddTransactionOnce(ctx context.Context, tx *domain.Transaction) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, t := range r.transactions {
+		if t.ID == tx.ID {
+			return nil
+		}
+	}
+	if tx.CreatedAt.IsZero() {
+		tx.CreatedAt = time.Now()
+	}
+	r.transactions = append([]*domain.Transaction{tx}, r.transactions...)
+	return nil
+}

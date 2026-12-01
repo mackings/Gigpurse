@@ -76,3 +76,11 @@ func (r *walletRepository) ListTransactions(ctx context.Context, userID string) 
 	}
 	return txs, cursor.Err()
 }
+
+func (r *walletRepository) AddTransactionOnce(ctx context.Context, tx *domain.Transaction) error {
+	err := r.AddTransaction(ctx, tx)
+	if mongo.IsDuplicateKeyError(err) {
+		return nil
+	}
+	return err
+}

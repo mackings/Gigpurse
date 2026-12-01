@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Loader2, CheckCircle2, Clock, RefreshCw } from "lucide-react";
+import { AlertTriangle, Loader2, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 
 const POLL_INTERVAL_MS = 4000;
 // After this many failed checks, stop auto-polling and hand control back to
@@ -16,6 +16,14 @@ const POLL_INTERVAL_MS = 4000;
 // this page for; the webhook finishes the job in the background regardless
 // of whether this page is still open.
 const MAX_AUTO_ATTEMPTS = 8;
+
+// Outcomes that aren't simply "not confirmed yet". The message comes from the
+// backend.
+const PROBLEM_TITLE = {
+  payment_failed: "Payment didn't go through",
+  payment_refunded: "Your payment is being refunded",
+  payment_held: "We're checking your payment",
+};
 
 // Landing page a client/musician returns to after PayPetal's hosted
 // checkout — for both a job hire and a milestone payment (both use the same
@@ -46,6 +54,7 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
       : finalizeQuery.isLoading
         ? "checking"
         : "pending";
+  const problemTitle = status === "pending" ? PROBLEM_TITLE[finalizeQuery.error?.code] : undefined;
   const autoPollingExhausted = finalizeQuery.failureCount >= MAX_AUTO_ATTEMPTS;
 
   // If this page loaded inside the payment popup (see lib/payment-popup.js),
@@ -75,6 +84,12 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
               <>
                 <CardTitle className="text-2xl">Nothing to confirm</CardTitle>
                 <CardDescription>This page needs a payment reference — you may have landed here directly.</CardDescription>
+              </>
+            ) : problemTitle ? (
+              <>
+                <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-2" />
+                <CardTitle className="text-2xl">{problemTitle}</CardTitle>
+                <CardDescription className="first-letter:uppercase">{finalizeQuery.error.message}.</CardDescription>
               </>
             ) : (
               <>

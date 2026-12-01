@@ -3,25 +3,41 @@ package http
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log"
 	"net/http"
+	"time"
 
 	"gigpurse/internal/domain"
+	"gigpurse/internal/paypetal"
 )
 
-// PayPetalWebhookHandler receives PayPetal's TrustVault events, and the
-// TrustCore events for automatic payouts.
-// It NEVER trusts the inbound payload for a money decision — the payload only
-// says which local agreement to re-check, and PayPetal is then asked with our
-// own token. A forged POST can at worst trigger one wasted re-fetch.
+// PayPetalWebhookHandler receives PayPetal's TrustCore and TrustVault events,
+// handling them the way PayPetal's docs ask:
+//   - every request must be signed (X-PayPetal-Signature), checked against the
+//     exact bytes received;
+//   - it's answered straight away, and the work is done afterwards;
+//   - the same event can arrive more than once, or never.
+//
+// Even a signed payload never decides where money goes. It only says which
+// payment to ask PayPetal about, so repeats and out-of-order events are
+// harmless, and the reconciler covers any that never arrive.
 type PayPetalWebhookHandler struct {
+	secretKey   string
 	escrowRepo  domain.EscrowAgreementRepository
 	milestoneUC domain.MilestoneUsecase
 	payoutUC    domain.PayoutUsecase
+	// Run does the work after the reply. Tests replace it to wait for it.
+	Run func(work func())
 }
 
-func NewPayPetalWebhookHandler(escrowRepo domain.EscrowAgreementRepository, milestoneUC domain.MilestoneUsecase, payoutUC domain.PayoutUsecase) *PayPetalWebhookHandler {
-	return &PayPetalWebhookHandler{escrowRepo: escrowRepo, milestoneUC: milestoneUC, payoutUC: payoutUC}
+// NewPayPetalWebhookHandler: secretKey is the PayPetal secret key, which is
+// also what PayPetal signs webhooks with. Without it every request is refused.
+func NewPayPetalWebhookHandler(secretKey string, escrowRepo domain.EscrowAgreementRepository, milestoneUC domain.MilestoneUsecase, payoutUC domain.PayoutUsecase) *PayPetalWebhookHandler {
+	return &PayPetalWebhookHandler{
+		secretKey: secretKey, escrowRepo: escrowRepo, milestoneUC: milestoneUC, payoutUC: payoutUC,
+		Run: func(work func()) { go work() },
+	}
 }
 
 // RegisterRoutes is called directly on mux in main.go, deliberately outside
@@ -30,17 +46,18 @@ func (h *PayPetalWebhookHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/webhooks/paypetal", h.Handle)
 }
 
-// webhookPayload only extracts the one field this handler actually trusts:
-// which reference to go re-check. Every other field PayPetal sends
-// (claimed status, amount, etc.) is deliberately ignored.
+const (
+	maxWebhookBytes = 1 << 20
+	webhookTimeout  = 2 * time.Minute
+)
+
+// webhookPayload only extracts which payment to go and check. Every other
+// field PayPetal sends (claimed status, amount, etc.) is deliberately ignored.
 type webhookPayload struct {
 	Reference string `json:"reference"`
 	// TrustVault release events put PayPetal's own reference in "reference"
 	// and ours here.
 	IdempotencyKey string `json:"idempotencyKey"`
-	Data           struct {
-		Reference string `json:"reference"`
-	} `json:"data"`
 }
 
 func (h *PayPetalWebhookHandler) Handle(w http.ResponseWriter, r *http.Request) {
@@ -48,51 +65,56 @@ func (h *PayPetalWebhookHandler) Handle(w http.ResponseWriter, r *http.Request) 
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-
-	var payload webhookPayload
-	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		// Malformed body — nothing to reconcile, but still 200 so PayPetal
-		// doesn't retry-storm a request it will never send correctly.
-		w.WriteHeader(http.StatusOK)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBytes))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	if !paypetal.ValidSignature(h.secretKey, body, r.Header.Get("X-PayPetal-Signature")) {
+		log.Printf("paypetal webhook: refused, missing or wrong signature")
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	var payload webhookPayload
+	// Anything signed but unusable still gets a 200: sending it again
+	// wouldn't help.
+	_ = json.Unmarshal(body, &payload)
 	reference := payload.IdempotencyKey
 	if reference == "" {
 		reference = payload.Reference
 	}
-	if reference == "" {
-		reference = payload.Data.Reference
-	}
-	if reference == "" {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	if domain.IsAutoPayoutReference(reference) {
-		// A payout's bank transfer moved on. PayPetal wants an answer within
-		// 15 seconds, so check on it (with our own token) after replying.
-		go h.payoutUC.ProcessAuto(context.Background())
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-	h.reconcile(r.Context(), reference)
 	w.WriteHeader(http.StatusOK)
+	if reference == "" {
+		return
+	}
+	h.Run(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), webhookTimeout)
+		defer cancel()
+		h.check(ctx, reference)
+	})
 }
 
-func (h *PayPetalWebhookHandler) reconcile(ctx context.Context, reference string) {
+func (h *PayPetalWebhookHandler) check(ctx context.Context, reference string) {
+	if domain.IsAutoPayoutReference(reference) {
+		h.payoutUC.ProcessAuto(ctx)
+		return
+	}
 	agreement, err := h.escrowRepo.GetByReference(ctx, reference)
-	if err != nil || !agreement.IsVault() {
+	if err != nil || !(agreement.IsVault() || agreement.IsCore()) {
 		// A reference GigPurse doesn't recognize — log and stop, this is
 		// not something retrying will fix.
 		log.Printf("paypetal webhook: unknown reference %q", reference)
 		return
 	}
-	if agreement.Status != "ONGOING" {
+	switch {
+	case agreement.Status == "PENDING":
 		if _, err := h.milestoneUC.FinalizeFund(ctx, reference); err != nil {
 			log.Printf("paypetal webhook: FinalizeFund(%s) not yet confirmable: %v", reference, err)
 		}
-		return
+	case agreement.IsCore():
+		h.milestoneUC.SyncCore(ctx, reference)
+	default:
+		// Already funded, so this is a TrustVault release.
+		h.milestoneUC.ReconcileVault(ctx)
 	}
-	// Already funded, so this is a release.
-	h.milestoneUC.ReconcileVault(ctx)
 }

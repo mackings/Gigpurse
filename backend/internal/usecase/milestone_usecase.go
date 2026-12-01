@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"strings"
+	"sync"
 	"time"
 
 	"gigpurse/internal/domain"
@@ -33,8 +35,24 @@ type milestoneUsecase struct {
 	escrowRepo      domain.EscrowAgreementRepository
 	frontendBaseURL string
 	payouts         domain.PayoutRepository
+
+	// provider is the escrow product new payments use. See core_escrow.go for
+	// TrustCore and vault.go for TrustVault.
+	provider string
+	// coreContracts use TrustCore for new payments whatever provider says.
+	coreContracts map[string]bool
+	codes         domain.EscrowCodeRepository
+	// coreBusy holds the references being moved right now, so only one step
+	// is taken on each at a time; corePass does the same for a whole pass.
+	coreBusy  sync.Map
+	corePass  sync.Mutex
+	corePolls pollTimes
 }
 
+// NewMilestoneUsecase: provider is domain.ProviderCore or
+// domain.ProviderVault. It only affects payments not yet started; each one
+// finishes on the product it started on. coreContracts lists contracts whose
+// new payments use TrustCore regardless, to try it without moving everyone.
 func NewMilestoneUsecase(
 	milestoneRepo domain.MilestoneRepository,
 	contractRepo domain.ContractRepository,
@@ -47,7 +65,16 @@ func NewMilestoneUsecase(
 	escrowRepo domain.EscrowAgreementRepository,
 	frontendBaseURL string,
 	payouts domain.PayoutRepository,
+	codes domain.EscrowCodeRepository,
+	provider string,
+	coreContracts ...string,
 ) domain.MilestoneUsecase {
+	onCore := map[string]bool{}
+	for _, id := range coreContracts {
+		if id = strings.TrimSpace(id); id != "" {
+			onCore[id] = true
+		}
+	}
 	return &milestoneUsecase{
 		paypetalDeps:    paypetalDeps{client: paypetalClient, userRepo: userRepo},
 		milestoneRepo:   milestoneRepo,
@@ -59,6 +86,9 @@ func NewMilestoneUsecase(
 		escrowRepo:      escrowRepo,
 		frontendBaseURL: frontendBaseURL,
 		payouts:         payouts,
+		codes:           codes,
+		provider:        provider,
+		coreContracts:   onCore,
 	}
 }
 
@@ -323,9 +353,8 @@ func (u *milestoneUsecase) Counter(ctx context.Context, contractID, milestoneID,
 	return milestone, nil
 }
 
-// Fund starts a TrustVault payment for an accepted milestone and returns a
-// hosted checkout URL — see FinalizeFund for what used to happen here
-// synchronously.
+// Fund starts an escrow payment for an accepted milestone and returns a hosted
+// checkout URL — see FinalizeFund for what happens once it's paid.
 func (u *milestoneUsecase) Fund(ctx context.Context, contractID, milestoneID, userID string) (string, string, error) {
 	contract, milestone, _, err := u.loadForTransition(ctx, contractID, milestoneID, userID)
 	if err != nil {
@@ -345,6 +374,9 @@ func (u *milestoneUsecase) Fund(ctx context.Context, contractID, milestoneID, us
 	musician, err := u.userRepo.GetByID(ctx, contract.MusicianID)
 	if err != nil {
 		return "", "", fmt.Errorf("musician not found: %w", err)
+	}
+	if u.providerFor(milestone) == domain.ProviderCore {
+		return u.fundCore(ctx, contract, milestone, client, musician)
 	}
 	payoutAccountMissing := func(err error) (string, string, error) {
 		u.notify(ctx, musician.ID, "Add your bank account to get paid",
@@ -461,6 +493,9 @@ func (u *milestoneUsecase) FinalizeFund(ctx context.Context, reference string) (
 	if err != nil {
 		return nil, fmt.Errorf("milestone not found: %w", err)
 	}
+	if agreement.IsCore() {
+		return u.finalizeCore(ctx, agreement, milestone)
+	}
 	if milestone.Status == "funded" || milestone.Status == "released" {
 		return milestone, nil // already finalized
 	}
@@ -508,12 +543,19 @@ func (u *milestoneUsecase) FinalizeFund(ctx context.Context, reference string) (
 }
 
 // RequestRefund lets the client who funded a milestone pull the escrow back
-// before it's released, with the code PayPetal emails them. The money lands
-// in GigPurse's wallet and is queued for an admin to send on.
+// before it's released, with the code emailed to them. TrustCore returns it to
+// their bank; from TrustVault it lands in GigPurse's wallet and is paid out.
 func (u *milestoneUsecase) RequestRefund(ctx context.Context, clientID, referenceID, code string) error {
-	agreement, milestone, err := u.vaultAgreementFor(ctx, clientID, referenceID)
+	agreement, milestone, err := u.payerAgreementFor(ctx, clientID, referenceID)
 	if err != nil {
 		return err
+	}
+	if agreement.IsCore() {
+		_, err := u.clientMoveCore(ctx, agreement, milestone, domain.IntentRefund, code)
+		return err
+	}
+	if !agreement.IsVault() {
+		return errLegacyPayment
 	}
 	switch milestone.Status {
 	case "funded":
@@ -533,11 +575,19 @@ func (u *milestoneUsecase) CancelAccepted(ctx context.Context, milestoneID strin
 	if err != nil {
 		return fmt.Errorf("milestone not found: %w", err)
 	}
-	if milestone.Status != "accepted" {
+	if milestone.DisputeID != "" {
+		return errors.New("a moderator ordered this payment, so it can't be cancelled")
+	}
+	// Claimed atomically, so a payment arriving at the same moment isn't
+	// overwritten. (TrustCore money that arrives after this is refunded.)
+	won, err := u.milestoneRepo.CompareAndSwapStatus(ctx, milestoneID, "accepted", "cancelled")
+	if err != nil {
+		return err
+	}
+	if !won {
 		return fmt.Errorf("milestone is %s, not accepted", milestone.Status)
 	}
-	milestone.Status = "cancelled"
-	return u.milestoneRepo.Update(ctx, milestone)
+	return nil
 }
 
 // MarkDisputed locks a `funded` milestone out of Release/RequestRefund/
@@ -579,11 +629,16 @@ func (u *milestoneUsecase) RequestRelease(ctx context.Context, contractID, miles
 	}
 	now := time.Now()
 	milestone.ReleaseRequestedAt = &now
-	if err := u.milestoneRepo.Update(ctx, milestone); err != nil {
+	// Only while it's still funded: never undo a release that just started.
+	saved, err := u.milestoneRepo.UpdateIfStatus(ctx, milestone, "funded")
+	if err != nil {
 		return err
 	}
+	if !saved {
+		return errors.New("this milestone just changed — refresh the page")
+	}
 	u.notify(ctx, contract.ClientID, "Release requested",
-		fmt.Sprintf("The talent asked you to release '%s' (%s) — open the contract and enter the code PayPetal emails you.", milestone.Title, formatNaira(milestone.Amount)), contractID)
+		fmt.Sprintf("The talent asked you to release '%s' (%s) — open the contract and enter the code emailed to you.", milestone.Title, formatNaira(milestone.Amount)), contractID)
 	return nil
 }
 

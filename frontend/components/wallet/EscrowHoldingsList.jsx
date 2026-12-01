@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
 import { apiPost } from "@/lib/api";
-import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
+import ReleaseCodeDialog, { codeSender } from "@/components/milestones/ReleaseCodeDialog";
 import { Flag, ShieldCheck, Undo2 } from "lucide-react";
 
 const SCOPE_META = {
@@ -44,14 +44,25 @@ export default function EscrowHoldingsList({ holdings, onRequestRefund }) {
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <p className="text-sm font-semibold text-foreground tabular-nums">{formatMoney(h.amount)}</p>
-              {h.disputed ? (
+              {h.moving ? (
+                <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
+                  {h.moving === "refund" ? "Refund on its way" : "On its way to the talent"}
+                </span>
+              ) : h.disputed ? (
                 <span className="text-xs font-medium text-rose-600 dark:text-rose-400">Under dispute</span>
               ) : (
                 <ReleaseCodeDialog
                   title="Request a refund?"
-                  description={`${formatMoney(h.refund_amount ?? h.amount)} for '${h.title}' comes back to the bank account saved on this page. GigPurse sends it by bank transfer. PayPetal emails you a code to confirm, and doesn't refund its own checkout fee.`}
+                  description={`${formatMoney(h.refund_amount ?? h.amount)} for '${h.title}' comes back to the bank account saved on this page. ${
+                    h.provider === "trustcore" ? "PayPetal" : "GigPurse"
+                  } sends it by bank transfer. ${codeSender(h.provider)} emails you a code to confirm. PayPetal doesn't refund its own checkout fee.`}
                   confirmLabel="Request refund"
-                  successMessage={`Refund approved for '${h.title}'. GigPurse will send it to your bank.`}
+                  successMessage={
+                    h.provider === "trustcore"
+                      ? `Your refund for '${h.title}' is on its way to your bank.`
+                      : `Refund approved for '${h.title}'. GigPurse will send it to your bank.`
+                  }
+                  provider={h.provider}
                   onSendCode={() => apiPost("/wallet/escrow/code", { reference_id: h.reference_id })}
                   onConfirm={(code) => onRequestRefund(h.reference_id, code)}
                   trigger={

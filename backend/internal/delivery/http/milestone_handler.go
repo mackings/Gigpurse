@@ -30,6 +30,21 @@ func (h *MilestoneHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /milestones/release/code", JWTMiddleware(h.SendReleaseCode))
 	mux.HandleFunc("/milestones/cancel", JWTMiddleware(h.Cancel))
 	mux.HandleFunc("/milestones/request-release", JWTMiddleware(h.RequestRelease))
+	mux.HandleFunc("GET /admin/escrow/attention", JWTMiddleware(h.EscrowAttention))
+}
+
+// EscrowAttention lists TrustCore payments that are stuck, and why.
+func (h *MilestoneHandler) EscrowAttention(w http.ResponseWriter, r *http.Request) {
+	if _, role, ok := GetUserFromContext(r.Context()); !ok || role != "admin" {
+		respondError(w, http.StatusForbidden, "admin_required", "forbidden: admin role required")
+		return
+	}
+	items, err := h.milestoneUsecase.CoreAttention(r.Context())
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "escrow_attention_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "payments needing attention", items)
 }
 
 func (h *MilestoneHandler) Cancel(w http.ResponseWriter, r *http.Request) {
@@ -272,7 +287,18 @@ func (h *MilestoneHandler) FinalizeFund(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	milestone, err := h.milestoneUsecase.FinalizeFund(r.Context(), req.Reference)
-	if err != nil {
+	switch {
+	case err == nil:
+	case errors.Is(err, usecase.ErrPaymentFailed):
+		respondError(w, http.StatusPaymentRequired, "payment_failed", err.Error())
+		return
+	case errors.Is(err, usecase.ErrPaymentRefunded):
+		respondError(w, http.StatusConflict, "payment_refunded", err.Error())
+		return
+	case errors.Is(err, usecase.ErrPaymentHeld):
+		respondError(w, http.StatusConflict, "payment_held", err.Error())
+		return
+	default:
 		respondError(w, http.StatusBadRequest, "milestone_finalize_failed", err.Error())
 		return
 	}
@@ -306,8 +332,8 @@ func (h *MilestoneHandler) Release(w http.ResponseWriter, r *http.Request) {
 	respondSuccess(w, http.StatusOK, "milestone released successfully", milestone)
 }
 
-// SendReleaseCode has PayPetal email the client the code a TrustVault release
-// needs.
+// SendReleaseCode emails the client the code a release needs: from PayPetal
+// for TrustVault, from GigPurse for TrustCore.
 func (h *MilestoneHandler) SendReleaseCode(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := GetUserFromContext(r.Context())
 	if !ok {

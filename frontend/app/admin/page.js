@@ -29,6 +29,8 @@ const STATUS_COLOR = {
   accepted: "var(--primary)",
   funded: "var(--status-accent)",
   refunded: "var(--status-accent)",
+  releasing: "var(--status-info)",
+  refunding: "var(--status-info)",
   completed: "var(--status-success)",
   released: "var(--status-success)",
   resolved: "var(--status-success)",

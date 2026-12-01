@@ -31,9 +31,21 @@ type PayPetalFake struct {
 	// LoseCreateResponse makes the next payout funding go through but
 	// report a timeout.
 	LoseCreateResponse bool
-	// Creates and Completes count calls, so tests can prove nothing is
-	// funded or sent twice.
-	Creates, Completes int
+	// Creates, Completes and Refunds count calls that did something, so tests
+	// can prove nothing is funded or sent twice.
+	Creates, Completes, Refunds int
+
+	// Client-funded TrustCore (paypetal_fake_core.go).
+	checkouts map[string]*checkoutFake
+	validated map[string]bool
+	// LastCore is the last TrustCore checkout asked for.
+	LastCore paypetal.CreateTrustCoreInput
+	// AccountHolder overrides the name bank lookups return.
+	AccountHolder string
+	// CreateErr fails the next TrustCore create, which still goes through.
+	CreateErr error
+	moveErr   error
+	moveDone  bool
 }
 
 func NewPayPetalFake() *PayPetalFake {
@@ -85,8 +97,17 @@ func (f *PayPetalFake) ListBanks(ctx context.Context) ([]paypetal.Bank, error) {
 }
 
 func (f *PayPetalFake) ValidateBankAccount(ctx context.Context, accountNumber, bankCode string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if accountNumber == f.RejectAccount {
 		return "", &paypetal.APIError{HTTPStatus: 400, Code: "request_failed", Message: "Account verification failed"}
+	}
+	if f.validated == nil {
+		f.validated = map[string]bool{}
+	}
+	f.validated[bankCode+"/"+accountNumber] = true
+	if f.AccountHolder != "" {
+		return f.AccountHolder, nil
 	}
 	return "Test Account Holder", nil
 }

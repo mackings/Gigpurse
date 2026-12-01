@@ -15,7 +15,7 @@ import (
 // paypetal_helpers.go and the webhook handler.
 type EscrowAgreement struct {
 	ID          string `json:"id" bson:"_id"`
-	ReferenceID string `json:"reference_id" bson:"reference_id"` // "job-hire:{applicationID}" or "ms{milestoneID}" ("ms:{milestoneID}" before 2026-11-24)
+	ReferenceID string `json:"reference_id" bson:"reference_id"` // "tc{milestoneID}" (TrustCore) or "ms{milestoneID}" (TrustVault); "ms:{milestoneID}" and "job-hire:{applicationID}" are old
 	ScopeType   string `json:"scope_type" bson:"scope_type"`     // "job_hire" | "milestone"
 	ScopeID     string `json:"scope_id" bson:"scope_id"`
 	ContractID  string `json:"contract_id,omitempty" bson:"contract_id,omitempty"`
@@ -36,7 +36,8 @@ type EscrowAgreement struct {
 	AmountNaira      float64 `json:"amount" bson:"amount_naira"`
 	PlatformFeeNaira float64 `json:"platform_fee" bson:"platform_fee_naira"`
 
-	// Provider is "trustvault", or "" on records from before it.
+	// Provider is "trustcore" or "trustvault", or "" on records from before
+	// either (which nothing acts on any more).
 	Provider string `json:"provider,omitempty" bson:"provider,omitempty"`
 
 	// PayPetalReference is PayPetal's own reference for this agreement.
@@ -46,8 +47,44 @@ type EscrowAgreement struct {
 	PayoutStatus string `json:"payout_status" bson:"payout_status"` // NONE, PENDING, COMPLETED, ...
 	RefundStatus string `json:"refund_status" bson:"refund_status"` // NONE, PENDING, COMPLETED, ...
 
+	// TrustCore only. Every change to a TrustCore record after it's created
+	// goes through UpdateIfUnchanged, which checks and bumps Rev.
+	//
+	// Intent is where the money has been told to go: "release" (the talent)
+	// or "refund" (the client). It's set once and never changed. Settled is
+	// set only when PayPetal says the money has arrived.
+	Intent  string `json:"-" bson:"intent,omitempty"`
+	Settled bool   `json:"-" bson:"settled,omitempty"`
+	// PaymentStatus is the checkout's last known status: PENDING, SUCCESS,
+	// FAIL, REFUND or CANCEL.
+	PaymentStatus string `json:"-" bson:"payment_status,omitempty"`
+	// MoveError is why the money hasn't moved yet, for admins. It's retried
+	// at MoveRetryAt, or once the payee changes the bank account they had
+	// at MoveAccountSeen when MoveWaiting is "account".
+	MoveError       string     `json:"-" bson:"move_error,omitempty"`
+	MoveFailures    int        `json:"-" bson:"move_failures,omitempty"`
+	MoveRetryAt     *time.Time `json:"-" bson:"move_retry_at,omitempty"`
+	MoveWaiting     string     `json:"-" bson:"move_waiting,omitempty"`
+	MoveAccountSeen time.Time  `json:"-" bson:"move_account_seen,omitempty"`
+	// Held: PayPetal's record doesn't match ours, so nothing is moved. It
+	// clears by itself if they match again.
+	Held bool `json:"-" bson:"held,omitempty"`
+	Rev  int  `json:"-" bson:"rev"`
+
 	CreatedAt time.Time `json:"created_at" bson:"created_at"`
 	UpdatedAt time.Time `json:"updated_at" bson:"updated_at"`
+}
+
+// EscrowAttention is a TrustCore payment that's stuck, for the admin page.
+type EscrowAttention struct {
+	ReferenceID string     `json:"reference_id"`
+	ContractID  string     `json:"contract_id"`
+	Title       string     `json:"title"`
+	Intent      string     `json:"intent,omitempty"` // "release", "refund", or "" before it's confirmed as paid
+	Amount      float64    `json:"amount"`
+	Error       string     `json:"error"`
+	Held        bool       `json:"held"`
+	RetryAt     *time.Time `json:"retry_at,omitempty"`
 }
 
 // RefundTotal is everything the initiator paid into escrow: the talent's share
@@ -60,12 +97,31 @@ func (a *EscrowAgreement) RefundTotal() float64 {
 // moved with a code emailed to the client, and only to GigPurse's own wallet.
 func (a *EscrowAgreement) IsVault() bool { return a.Provider == ProviderVault }
 
-const ProviderVault = "trustvault"
+// IsCore reports whether this money is in TrustCore, where GigPurse decides
+// when to release it (straight to the talent's bank) or refund it.
+func (a *EscrowAgreement) IsCore() bool { return a.Provider == ProviderCore }
+
+const (
+	ProviderVault = "trustvault"
+	ProviderCore  = "trustcore"
+
+	IntentRelease = "release"
+	IntentRefund  = "refund"
+)
 
 type EscrowAgreementRepository interface {
 	Create(ctx context.Context, a *EscrowAgreement) error
 	GetByReference(ctx context.Context, referenceID string) (*EscrowAgreement, error)
 	Update(ctx context.Context, a *EscrowAgreement) error
+	// UpdateIfUnchanged saves a only if nobody else has saved it since it
+	// was read, and reports whether it did.
+	UpdateIfUnchanged(ctx context.Context, a *EscrowAgreement) (bool, error)
+	// ListMoving finds TrustCore agreements told to release or refund whose
+	// money hasn't arrived yet.
+	ListMoving(ctx context.Context) ([]*EscrowAgreement, error)
+	// ListNeedingAttention finds unsettled TrustCore agreements with a
+	// MoveError.
+	ListNeedingAttention(ctx context.Context) ([]*EscrowAgreement, error)
 	// ListStalePending finds agreements still awaiting payment past a
 	// cutoff, for the abandoned-checkout sweep to revert.
 	ListStalePending(ctx context.Context, olderThan time.Time) ([]*EscrowAgreement, error)

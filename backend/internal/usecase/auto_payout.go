@@ -65,13 +65,7 @@ func autoRef(p *domain.Payout) string {
 	if p.Kind == domain.PayoutRefund {
 		prefix = "pr"
 	}
-	var b strings.Builder
-	for _, r := range p.ReferenceID {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		}
-	}
-	ref := prefix + b.String()
+	ref := prefix + alnum(p.ReferenceID)
 	if p.AutoRound > 0 {
 		ref += fmt.Sprintf("n%d", p.AutoRound)
 	}

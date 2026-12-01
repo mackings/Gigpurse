@@ -67,7 +67,11 @@ func (f *PayPetalFake) LinkPayoutAccount(ctx context.Context, customerID, accoun
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.init()
-	f.linked[customerID] = bankCode + "/" + accountNumber
+	acct := bankCode + "/" + accountNumber
+	if !f.validated[acct] {
+		return &paypetal.APIError{HTTPStatus: 400, Code: "please_validate_the_bank_account_number_before_adding_it", Message: "Please validate the bank account number before adding it"}
+	}
+	f.linked[customerID] = acct
 	return nil
 }
 
@@ -166,15 +170,16 @@ func (f *PayPetalFake) CompleteTrustCore(ctx context.Context, reference string) 
 	case "COMPLETED":
 		return &paypetal.APIError{HTTPStatus: 400, Code: "payout_already_completed", Message: "The payout for this agreement has already been completed."}
 	}
-	if t.state.RefundStatus != "NONE" {
+	if t.state.RefundStatus != "NONE" && t.state.RefundStatus != "FAILED" {
 		return &paypetal.APIError{HTTPStatus: 400, Code: "already_refunded", Message: "This agreement has been refunded and cannot be paid out."}
 	}
 	if f.linked[t.state.CustomerID] == "" {
 		return &paypetal.APIError{HTTPStatus: 400, Code: "missing_payout_account", Message: "The receiver does not have a payout account."}
 	}
-	f.Completes++
-	t.state.PayoutStatus = "PENDING"
-	return nil
+	return f.move(func() {
+		f.Completes++
+		t.state.PayoutStatus = "PENDING"
+	})
 }
 
 func (f *PayPetalFake) RefundTrustCore(ctx context.Context, reference string) error {
@@ -189,8 +194,19 @@ func (f *PayPetalFake) RefundTrustCore(ctx context.Context, reference string) er
 		return &paypetal.APIError{HTTPStatus: 400, Code: "payout_completed", Message: "This agreement has already been paid out and cannot be refunded."}
 	case t.state.PayoutStatus == "PENDING" || t.state.PayoutStatus == "PROCESSING":
 		return &paypetal.APIError{HTTPStatus: 400, Code: "payout_in_progress", Message: "A payout is in progress."}
-	case t.state.RefundStatus != "NONE":
+	case t.state.RefundStatus == "PENDING" || t.state.RefundStatus == "PROCESSING":
+		return &paypetal.APIError{HTTPStatus: 400, Code: "refund_in_progress", Message: "A refund for this agreement is already in progress."}
+	case t.state.RefundStatus == "COMPLETED":
 		return &paypetal.APIError{HTTPStatus: 400, Code: "already_refunded", Message: "This agreement has already been refunded."}
+	}
+	if t.state.PayerID != "" { // a client paid: it goes to their bank, which takes time
+		if f.linked[t.state.PayerID] == "" {
+			return &paypetal.APIError{HTTPStatus: 400, Code: "missing_payout_account", Message: "The payer does not have a payout account."}
+		}
+		return f.move(func() {
+			f.Refunds++
+			t.state.RefundStatus = "PENDING"
+		})
 	}
 	t.state.RefundStatus = "COMPLETED"
 	f.SubWallet.Balance += t.state.Amount // PayPetal's fee isn't refunded

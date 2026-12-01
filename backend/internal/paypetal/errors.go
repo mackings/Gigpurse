@@ -1,6 +1,9 @@
 package paypetal
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // APIError wraps a failed PayPetal call. Code is PayPetal's own error code
 // where available (e.g. "missing_payout_account", "agreement_not_found") so
@@ -10,6 +13,8 @@ type APIError struct {
 	HTTPStatus int
 	Code       string
 	Message    string
+	// RetryAfter is how long PayPetal asked us to wait (HTTP 429), else 0.
+	RetryAfter time.Duration
 }
 
 func (e *APIError) Error() string {

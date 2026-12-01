@@ -120,3 +120,15 @@ func (r *milestoneRepository) Delete(ctx context.Context, id string) error {
 	delete(r.milestones, id)
 	return nil
 }
+
+func (r *milestoneRepository) UpdateIfStatus(ctx context.Context, m *domain.Milestone, status string) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if cur, ok := r.milestones[m.ID]; !ok || cur.Status != status {
+		return false, nil
+	}
+	m.UpdatedAt = time.Now()
+	cp := *m
+	r.milestones[m.ID] = &cp
+	return true, nil
+}

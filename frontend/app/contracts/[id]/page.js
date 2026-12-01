@@ -63,7 +63,7 @@ export default function ContractDetailPage() {
 
   // Completing a contract doesn't move money, so it waits until nothing paid
   // is still held in escrow (the backend enforces the same rule).
-  const heldMilestone = milestones.find((m) => ["funded", "disputed", "settling"].includes(m.status));
+  const heldMilestone = milestones.find((m) => ["funded", "disputed", "settling", "releasing", "refunding"].includes(m.status));
 
   async function handleComplete() {
     setIsCompleting(true);
@@ -192,8 +192,14 @@ export default function ContractDetailPage() {
           </div>
           {role === "client" && contract.status === "active" && heldMilestone && (
             <p className="text-xs text-muted-foreground mt-3">
-              Release or settle &apos;{heldMilestone.title}&apos; before marking this contract complete. Completing it doesn&apos;t pay the
-              talent.
+              {["releasing", "refunding"].includes(heldMilestone.status) ? (
+                <>You can mark this contract complete once the money for &apos;{heldMilestone.title}&apos; has arrived.</>
+              ) : (
+                <>
+                  Release or settle &apos;{heldMilestone.title}&apos; before marking this contract complete. Completing it doesn&apos;t
+                  pay the talent.
+                </>
+              )}
             </p>
           )}
         </div>

@@ -3,6 +3,7 @@ package http_test
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -637,27 +638,60 @@ type testApp struct {
 	payoutRepo      domain.PayoutRepository
 	milestones      domain.MilestoneUsecase
 	payouts         domain.PayoutUsecase
+	milestoneRepo   domain.MilestoneRepository
+	contractRepo    domain.ContractRepository
+	codes           domain.EscrowCodeRepository
+	store           testStore
 }
+
+const testWebhookSecret = "PPTL-sec_test-X"
 
 func newTestApp() *testApp { return newTestAppWith("") }
 
 // newTestAppWith turns automatic payouts on when autoPayoutWallet names a
 // payout sub-wallet.
 func newTestAppWith(autoPayoutWallet string) *testApp {
-	userRepo := newMemoryUserRepo()
+	return newTestAppOn(autoPayoutWallet, domain.ProviderVault)
+}
+
+// newTestAppOn also chooses the escrow product for new payments.
+func newTestAppOn(autoPayoutWallet, escrowProvider string) *testApp {
+	return newTestAppSharing(newTestStore(), autoPayoutWallet, escrowProvider)
+}
+
+// testStore is everything that outlives a restart.
+type testStore struct {
+	userRepo      *memoryUserRepo
+	contractRepo  *memoryContractRepo
+	milestoneRepo domain.MilestoneRepository
+	escrowRepo    domain.EscrowAgreementRepository
+	walletRepo    domain.WalletRepository
+	paypetal      *memory.PayPetalFake
+}
+
+func newTestStore() testStore {
+	return testStore{
+		userRepo: newMemoryUserRepo(), contractRepo: newMemoryContractRepo(),
+		milestoneRepo: memory.NewMilestoneRepository(), escrowRepo: memory.NewEscrowAgreementRepository(),
+		walletRepo: memory.NewWalletRepository(), paypetal: memory.NewPayPetalFake(),
+	}
+}
+
+func newTestAppSharing(store testStore, autoPayoutWallet, escrowProvider string, coreContracts ...string) *testApp {
+	userRepo := store.userRepo
 	jobRepo := newMemoryJobRepo()
 	chatRepo := newMemoryChatRepo()
-	contractRepo := newMemoryContractRepo()
+	contractRepo := store.contractRepo
 	reviewRepo := newMemoryReviewRepo()
 	notifRepo := newMemoryNotificationRepo()
 	resetRepo := newMemoryPasswordResetRepo()
 	emailVerifyRepo := newMemoryEmailVerificationRepo()
 	disputeRepo := newMemoryDisputeRepo()
-	walletRepo := memory.NewWalletRepository()
-	milestoneRepo := memory.NewMilestoneRepository()
-	escrowRepo := memory.NewEscrowAgreementRepository()
+	walletRepo := store.walletRepo
+	milestoneRepo := store.milestoneRepo
+	escrowRepo := store.escrowRepo
 	payoutRepo := memory.NewPayoutRepository()
-	paypetalFake := memory.NewPayPetalFake()
+	paypetalFake := store.paypetal
 	hub := delivery.NewHub()
 	const testFrontendBaseURL = "https://gigpurse.test"
 
@@ -669,7 +703,8 @@ func newTestAppWith(autoPayoutWallet string) *testApp {
 	notifUsecase := usecase.NewNotificationUsecase(notifRepo)
 	dashboardUsecase := usecase.NewDashboardUsecase(jobUsecase, contractUsecase, reviewUsecase)
 	adminUsecase := &memoryAdminUsecase{users: userRepo, jobs: jobRepo, chats: chatRepo, contracts: contractRepo, disputes: disputeRepo, milestones: milestoneRepo, escrow: escrowRepo, jobUsecase: jobUsecase}
-	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalFake, userRepo, escrowRepo, testFrontendBaseURL, payoutRepo)
+	codes := memory.NewEscrowCodeRepository()
+	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalFake, userRepo, escrowRepo, testFrontendBaseURL, payoutRepo, codes, escrowProvider, coreContracts...)
 	walletUsecase := usecase.NewWalletUsecase(walletRepo, userRepo, escrowRepo, jobRepo, milestoneRepo, jobUsecase, milestoneUsecase)
 	disputeUsecase := usecase.NewDisputeUsecase(disputeRepo, contractRepo, notifRepo, chatRepo, userRepo, jobRepo, walletRepo, milestoneUsecase, paypetalFake, escrowRepo)
 	payoutAccountUsecase := usecase.NewPayoutAccountUsecase(paypetalFake, userRepo, contractRepo, milestoneRepo, notifRepo)
@@ -698,9 +733,18 @@ func newTestAppWith(autoPayoutWallet string) *testApp {
 	delivery.NewPayoutAccountHandler(payoutAccountUsecase).RegisterRoutes(mux)
 	payoutUsecase := usecase.NewPayoutUsecase(payoutRepo, escrowRepo, walletRepo, userRepo, notifRepo, paypetalFake, autoPayoutWallet, testFrontendBaseURL)
 	delivery.NewPayoutHandler(payoutUsecase).RegisterRoutes(mux)
-	delivery.NewPayPetalWebhookHandler(escrowRepo, milestoneUsecase, payoutUsecase).RegisterRoutes(mux)
+	webhooks := delivery.NewPayPetalWebhookHandler(testWebhookSecret, escrowRepo, milestoneUsecase, payoutUsecase)
+	webhooks.Run = func(work func()) { work() }
+	webhooks.RegisterRoutes(mux)
 
-	return &testApp{mux: mux, resetRepo: resetRepo, emailVerifyRepo: emailVerifyRepo, paypetal: paypetalFake, userRepo: userRepo, escrowRepo: escrowRepo, payoutRepo: payoutRepo, milestones: milestoneUsecase, payouts: payoutUsecase}
+	return &testApp{mux: mux, resetRepo: resetRepo, emailVerifyRepo: emailVerifyRepo, paypetal: paypetalFake, userRepo: userRepo, escrowRepo: escrowRepo, payoutRepo: payoutRepo, milestones: milestoneUsecase, payouts: payoutUsecase, milestoneRepo: milestoneRepo, contractRepo: contractRepo, codes: codes, store: store}
+}
+
+// sign signs a webhook body the way PayPetal does.
+func sign(secret string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 type apiClient struct {
@@ -780,6 +824,10 @@ func (c *apiClient) request(method, path, token string, body any, want int, out 
 	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if path == "/webhooks/paypetal" {
+		raw, _ := json.Marshal(body)
+		req.Header.Set("X-PayPetal-Signature", sign(testWebhookSecret, raw))
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {

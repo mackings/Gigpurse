@@ -29,9 +29,13 @@ func (r *escrowAgreementRepository) Create(ctx context.Context, a *domain.Escrow
 		a.ID = "esc_" + strconv.Itoa(r.nextID)
 	}
 	now := time.Now()
+	if _, exists := r.agreements[a.ID]; exists {
+		return errors.New("duplicate escrow agreement")
+	}
 	a.CreatedAt = now
 	a.UpdatedAt = now
-	r.agreements[a.ID] = a
+	cp := *a
+	r.agreements[a.ID] = &cp
 	return nil
 }
 
@@ -41,7 +45,8 @@ func (r *escrowAgreementRepository) GetByReference(ctx context.Context, referenc
 
 	for _, a := range r.agreements {
 		if a.ReferenceID == referenceID {
-			return a, nil
+			cp := *a
+			return &cp, nil
 		}
 	}
 	return nil, errors.New("escrow agreement not found")
@@ -55,7 +60,8 @@ func (r *escrowAgreementRepository) Update(ctx context.Context, a *domain.Escrow
 		return errors.New("escrow agreement not found")
 	}
 	a.UpdatedAt = time.Now()
-	r.agreements[a.ID] = a
+	cp := *a
+	r.agreements[a.ID] = &cp
 	return nil
 }
 
@@ -66,7 +72,8 @@ func (r *escrowAgreementRepository) ListByInitiator(ctx context.Context, userID 
 	var out []*domain.EscrowAgreement
 	for _, a := range r.agreements {
 		if a.InitiatorUserID == userID {
-			out = append(out, a)
+			cp := *a
+			out = append(out, &cp)
 		}
 	}
 	return out, nil
@@ -79,7 +86,8 @@ func (r *escrowAgreementRepository) ListPending(ctx context.Context) ([]*domain.
 	var out []*domain.EscrowAgreement
 	for _, a := range r.agreements {
 		if a.Status == "PENDING" {
-			out = append(out, a)
+			cp := *a
+			out = append(out, &cp)
 		}
 	}
 	return out, nil
@@ -92,8 +100,44 @@ func (r *escrowAgreementRepository) ListStalePending(ctx context.Context, olderT
 	var out []*domain.EscrowAgreement
 	for _, a := range r.agreements {
 		if a.Status == "PENDING" && a.CreatedAt.Before(olderThan) {
-			out = append(out, a)
+			cp := *a
+			out = append(out, &cp)
 		}
 	}
 	return out, nil
+}
+
+func (r *escrowAgreementRepository) UpdateIfUnchanged(ctx context.Context, a *domain.EscrowAgreement) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cur, ok := r.agreements[a.ID]
+	if !ok || cur.Rev != a.Rev {
+		return false, nil
+	}
+	a.Rev++
+	a.UpdatedAt = time.Now()
+	cp := *a
+	r.agreements[a.ID] = &cp
+	return true, nil
+}
+
+func (r *escrowAgreementRepository) ListMoving(ctx context.Context) ([]*domain.EscrowAgreement, error) {
+	return r.filter(func(a *domain.EscrowAgreement) bool { return a.IsCore() && a.Intent != "" && !a.Settled }), nil
+}
+
+func (r *escrowAgreementRepository) ListNeedingAttention(ctx context.Context) ([]*domain.EscrowAgreement, error) {
+	return r.filter(func(a *domain.EscrowAgreement) bool { return a.IsCore() && a.MoveError != "" && !a.Settled }), nil
+}
+
+func (r *escrowAgreementRepository) filter(keep func(*domain.EscrowAgreement) bool) []*domain.EscrowAgreement {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []*domain.EscrowAgreement
+	for _, a := range r.agreements {
+		if keep(a) {
+			cp := *a
+			out = append(out, &cp)
+		}
+	}
+	return out
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	delivery "gigpurse/internal/delivery/http"
+	"gigpurse/internal/domain"
 	"gigpurse/internal/paypetal"
 	"gigpurse/internal/repository/mongodb"
 	"gigpurse/internal/usecase"
@@ -111,7 +112,21 @@ func main() {
 	notifUsecase := usecase.NewNotificationUsecase(notifRepo)
 	dashboardUsecase := usecase.NewDashboardUsecase(jobUsecase, contractUsecase, reviewUsecase)
 	adminUsecase := usecase.NewAdminUsecase(db, userRepo, jobRepo, contractRepo, milestoneRepo, escrowAgreementRepo, jobUsecase, frontendBaseURL)
-	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalClient, userRepo, escrowAgreementRepo, frontendBaseURL, payoutRepo)
+	// Which PayPetal escrow new payments use. Payments already started finish
+	// on whichever they started on, so this is safe to change at any time.
+	escrowProvider := domain.ProviderVault
+	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("PAYPETAL_ESCROW"))); v {
+	case "", domain.ProviderVault:
+	case domain.ProviderCore:
+		escrowProvider = domain.ProviderCore
+	default:
+		log.Fatalf("PAYPETAL_ESCROW must be %q or %q, not %q", domain.ProviderVault, domain.ProviderCore, v)
+	}
+	// Comma-separated contract IDs whose new payments use TrustCore whatever
+	// PAYPETAL_ESCROW says, to try it on them alone.
+	coreContracts := strings.Split(os.Getenv("PAYPETAL_TRUSTCORE_CONTRACTS"), ",")
+	log.Printf("New payments use PayPetal %s (contracts always on trustcore: %q).", escrowProvider, coreContracts)
+	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalClient, userRepo, escrowAgreementRepo, frontendBaseURL, payoutRepo, mongodb.NewEscrowCodeRepository(db), escrowProvider, coreContracts...)
 	// Automatic payouts come from this PayPetal sub-wallet (created on first
 	// use). Unset, every payout is left for an admin to pay by hand.
 	payoutSubWallet := os.Getenv("PAYPETAL_PAYOUT_SUBWALLET")
@@ -151,7 +166,7 @@ func main() {
 	pricingHandler := delivery.NewPricingHandler()
 	payoutHandler := delivery.NewPayoutHandler(payoutUsecase)
 	payoutAccountHandler := delivery.NewPayoutAccountHandler(payoutAccountUsecase)
-	paypetalWebhookHandler := delivery.NewPayPetalWebhookHandler(escrowAgreementRepo, milestoneUsecase, payoutUsecase)
+	paypetalWebhookHandler := delivery.NewPayPetalWebhookHandler(paypetalSecretKey, escrowAgreementRepo, milestoneUsecase, payoutUsecase)
 
 	// 5. Register HTTP Routes
 	mux := http.NewServeMux()

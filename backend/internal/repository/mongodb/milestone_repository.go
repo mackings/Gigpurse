@@ -104,3 +104,12 @@ func (r *milestoneRepository) Delete(ctx context.Context, id string) error {
 	_, err := r.collection.DeleteOne(ctx, bson.M{"_id": id})
 	return err
 }
+
+func (r *milestoneRepository) UpdateIfStatus(ctx context.Context, m *domain.Milestone, status string) (bool, error) {
+	m.UpdatedAt = time.Now()
+	res, err := r.collection.ReplaceOne(ctx, bson.M{"_id": m.ID, "status": status}, m)
+	if err != nil {
+		return false, err
+	}
+	return res.MatchedCount == 1, nil
+}

@@ -47,6 +47,9 @@ type WalletRepository interface {
 	GetOrCreate(ctx context.Context, userID string) (*Wallet, error)
 	Save(ctx context.Context, wallet *Wallet) error
 	AddTransaction(ctx context.Context, tx *Transaction) error
+	// AddTransactionOnce is AddTransaction for a fixed ID: adding one that's
+	// already there does nothing.
+	AddTransactionOnce(ctx context.Context, tx *Transaction) error
 	ListTransactions(ctx context.Context, userID string) ([]*Transaction, error)
 }
 
@@ -63,9 +66,13 @@ type EscrowHolding struct {
 	Amount           float64 `json:"amount"`
 	// RefundAmount is what a refund actually returns — Amount plus the
 	// platform fee the client paid on top of it.
-	RefundAmount float64   `json:"refund_amount"`
-	Disputed     bool      `json:"disputed"`
-	CreatedAt    time.Time `json:"created_at"`
+	RefundAmount float64 `json:"refund_amount"`
+	Disputed     bool    `json:"disputed"`
+	// Provider is "trustcore" or "trustvault". Moving is "release" or
+	// "refund" while TrustCore money is on its way.
+	Provider  string    `json:"provider"`
+	Moving    string    `json:"moving,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type WalletUsecase interface {
@@ -77,8 +84,8 @@ type WalletUsecase interface {
 	// and funded milestones alike.
 	ListEscrowHoldings(ctx context.Context, userID string) ([]*EscrowHolding, error)
 	// RequestRefund pulls a specific holding back to the client, with the code
-	// PayPetal emails them.
+	// emailed to them.
 	RequestRefund(ctx context.Context, userID, referenceID, code string) error
-	// SendReleaseCode emails the client the code a TrustVault refund needs.
+	// SendReleaseCode emails the client the code a refund needs.
 	SendReleaseCode(ctx context.Context, userID, referenceID string) error
 }

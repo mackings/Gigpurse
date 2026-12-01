@@ -21,7 +21,7 @@ import { Lock, CheckCircle2, Check, X, RefreshCw, Clock, Flag, Loader2, Undo2, B
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/utils";
 import { openPaymentPopup } from "@/lib/payment-popup";
-import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
+import ReleaseCodeDialog, { codeSender } from "@/components/milestones/ReleaseCodeDialog";
 import MilestoneCounterModal from "@/components/milestones/MilestoneCounterModal";
 
 // GigPurse's fee isn't part of the milestone amount shown: the client pays a
@@ -43,6 +43,9 @@ const STATUS_ICON = {
   rejected: X,
   cancelled: Ban,
   settling: ShieldAlert,
+  releasing: Clock,
+  refunding: Clock,
+  refunded: Undo2,
   disputed: ShieldAlert,
 };
 
@@ -54,6 +57,9 @@ const STATUS_COLOR = {
   rejected: "bg-rose-500",
   cancelled: "bg-muted-foreground",
   settling: "bg-amber-500",
+  releasing: "bg-sky-500",
+  refunding: "bg-sky-500",
+  refunded: "bg-violet-500",
   disputed: "bg-rose-500",
 };
 
@@ -127,9 +133,14 @@ export default function MilestoneList({
         const StatusIcon = STATUS_ICON[m.status] || Flag;
         const cardPending = pendingKey?.startsWith(`${m.id}:`);
         const isPending = (action) => pendingKey === `${m.id}:${action}`;
-        // Escrowed money only moves with a code emailed to the client.
+        // TrustCore pays the talent's bank itself; TrustVault money comes to
+        // GigPurse first. Either way the client confirms with an emailed code.
+        const isCore = m.escrow_provider === "trustcore";
         const sendCode = () => apiPost("/milestones/release/code", { contract_id: m.contract_id, milestone_id: m.id });
-        const talentShare = m.dispute_id ? m.amount : m.amount * (1 - talentRate);
+        // A settlement a moderator ordered has no fee. (A disputed milestone
+        // also has a dispute_id, but its own fee still applies.)
+        const isSettlement = !!m.dispute_id && m.title === "Dispute settlement";
+        const talentShare = isSettlement ? m.amount : m.amount * (1 - talentRate);
         return (
           <div
             key={m.id}
@@ -214,9 +225,16 @@ export default function MilestoneList({
               {role === "client" && m.status === "funded" && (
                 <ReleaseCodeDialog
                   title="Release this payment?"
-                  description={`${formatMoney(talentShare)} goes to the talent for '${m.title}'. PayPetal emails you a code to confirm it.`}
+                  description={`${formatMoney(talentShare)} goes to the talent${isCore ? "'s bank account" : ""} for '${m.title}'. ${codeSender(
+                    m.escrow_provider
+                  )} emails you a code to confirm it.${isCore ? " This can't be undone." : ""}`}
                   confirmLabel="Release payment"
-                  successMessage="Payment released. GigPurse will send it to the talent's bank."
+                  successMessage={
+                    isCore
+                      ? "Payment released. It's on its way to the talent's bank."
+                      : "Payment released. GigPurse will send it to the talent's bank."
+                  }
+                  provider={m.escrow_provider}
                   onSendCode={sendCode}
                   onConfirm={(code) => onRelease(m, code)}
                   trigger={
@@ -244,6 +262,16 @@ export default function MilestoneList({
                     </Button>
                   }
                 />
+              )}
+              {m.status === "releasing" && (
+                <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
+                  {formatMoney(talentShare)} is on its way to {role === "musician" ? "your" : "the talent's"} bank
+                </span>
+              )}
+              {m.status === "refunding" && (
+                <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
+                  Refund on its way to {role === "client" ? "your" : "the client's"} bank
+                </span>
               )}
               {role === "musician" && m.status === "settling" && (
                 <span className="text-xs font-medium text-amber-600 dark:text-amber-400">

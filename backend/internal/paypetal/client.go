@@ -1,5 +1,5 @@
 // Package paypetal is a thin client for PayPetal's Merchant API — the
-// TrustVault escrow, plus sub-wallet-funded TrustCore for payouts (see
+// TrustVault and TrustCore escrow, and sub-wallet-funded payouts (see
 // https://paypetal.readme.io).
 // It is the only place in the codebase that speaks PayPetal's wire format
 // (its two different response envelope shapes, its string amounts, its JWT
@@ -11,9 +11,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -43,6 +45,9 @@ type API interface {
 	GetTrustCore(ctx context.Context, reference string) (*TrustCore, error)
 	CompleteTrustCore(ctx context.Context, reference string) error
 	RefundTrustCore(ctx context.Context, reference string) error
+
+	CreateTrustCore(ctx context.Context, in CreateTrustCoreInput) (*TrustCoreCheckout, error)
+	GetTransaction(ctx context.Context, reference string) (status string, err error)
 }
 
 type Client struct {
@@ -77,7 +82,7 @@ func (c *Client) do(ctx context.Context, method, path string, body, out interfac
 	if err != nil {
 		return err
 	}
-	status, respBody, err := c.rawRequest(ctx, method, path, body, token)
+	status, header, respBody, err := c.request(ctx, method, path, body, token)
 	if err != nil {
 		return err
 	}
@@ -89,26 +94,38 @@ func (c *Client) do(ctx context.Context, method, path string, body, out interfac
 		if err != nil {
 			return err
 		}
-		status, respBody, err = c.rawRequest(ctx, method, path, body, token)
+		status, header, respBody, err = c.request(ctx, method, path, body, token)
 		if err != nil {
 			return err
 		}
 	}
-	return decode(respBody, status, out)
+	err = decode(respBody, status, out)
+	var apiErr *APIError
+	if status == http.StatusTooManyRequests && errors.As(err, &apiErr) {
+		if secs, convErr := strconv.Atoi(header.Get("Retry-After")); convErr == nil && secs > 0 {
+			apiErr.RetryAfter = time.Duration(secs) * time.Second
+		}
+	}
+	return err
 }
 
 func (c *Client) rawRequest(ctx context.Context, method, path string, body interface{}, token string) (int, []byte, error) {
+	status, _, respBody, err := c.request(ctx, method, path, body, token)
+	return status, respBody, err
+}
+
+func (c *Client) request(ctx context.Context, method, path string, body interface{}, token string) (int, http.Header, []byte, error) {
 	var reader io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return 0, nil, fmt.Errorf("paypetal: encoding request: %w", err)
+			return 0, nil, nil, fmt.Errorf("paypetal: encoding request: %w", err)
 		}
 		reader = bytes.NewReader(raw)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
-		return 0, nil, fmt.Errorf("paypetal: building request: %w", err)
+		return 0, nil, nil, fmt.Errorf("paypetal: building request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -118,13 +135,13 @@ func (c *Client) rawRequest(ctx context.Context, method, path string, body inter
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return 0, nil, fmt.Errorf("paypetal: request failed: %w", err)
+		return 0, nil, nil, fmt.Errorf("paypetal: request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return 0, nil, fmt.Errorf("paypetal: reading response: %w", err)
+		return 0, nil, nil, fmt.Errorf("paypetal: reading response: %w", err)
 	}
-	return resp.StatusCode, respBody, nil
+	return resp.StatusCode, resp.Header, respBody, nil
 }

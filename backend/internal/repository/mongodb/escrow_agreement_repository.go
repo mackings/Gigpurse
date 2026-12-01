@@ -101,3 +101,43 @@ func (r *escrowAgreementRepository) ListStalePending(ctx context.Context, olderT
 	}
 	return agreements, cursor.Err()
 }
+
+func (r *escrowAgreementRepository) UpdateIfUnchanged(ctx context.Context, a *domain.EscrowAgreement) (bool, error) {
+	next := *a
+	next.Rev++
+	next.UpdatedAt = time.Now()
+	res, err := r.collection.ReplaceOne(ctx, bson.M{"_id": a.ID, "rev": a.Rev}, &next)
+	if err != nil || res.MatchedCount != 1 {
+		return false, err
+	}
+	*a = next
+	return true, nil
+}
+
+func (r *escrowAgreementRepository) ListMoving(ctx context.Context) ([]*domain.EscrowAgreement, error) {
+	return r.find(ctx, bson.M{
+		"provider": domain.ProviderCore,
+		"intent":   bson.M{"$in": bson.A{domain.IntentRelease, domain.IntentRefund}},
+		"settled":  bson.M{"$ne": true},
+	})
+}
+
+func (r *escrowAgreementRepository) ListNeedingAttention(ctx context.Context) ([]*domain.EscrowAgreement, error) {
+	return r.find(ctx, bson.M{
+		"provider":   domain.ProviderCore,
+		"move_error": bson.M{"$gt": ""},
+		"settled":    bson.M{"$ne": true},
+	})
+}
+
+func (r *escrowAgreementRepository) find(ctx context.Context, filter bson.M) ([]*domain.EscrowAgreement, error) {
+	cursor, err := r.collection.Find(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	var out []*domain.EscrowAgreement
+	if err := cursor.All(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

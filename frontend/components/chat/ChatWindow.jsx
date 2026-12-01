@@ -132,6 +132,8 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
     const needsMyFunding = role === "client" && milestones.some((m) => m.status === "accepted");
     if (needsMyFunding) return { label: "Fund escrow", tone: "action" };
     if (milestones.some((m) => m.status === "funded")) return { label: "Escrow funded", tone: "done" };
+    if (milestones.some((m) => m.status === "releasing")) return { label: "Payment on its way", tone: "waiting" };
+    if (milestones.some((m) => m.status === "refunding")) return { label: "Refund on its way", tone: "waiting" };
     if (role === "musician" && milestones.some((m) => m.status === "accepted")) return { label: "Awaiting funding", tone: "waiting" };
     if (milestones.some((m) => m.status === "proposed" && m.proposed_by === user?.id)) return { label: "Awaiting response", tone: "waiting" };
     return null;

@@ -146,3 +146,34 @@ func (d paypetalDeps) verifyPayoutAccount(ctx context.Context, user *domain.User
 	}
 	return err
 }
+
+// errAccountChanged: the bank now gives a different name for an account than
+// the one its owner confirmed, so they have to confirm it again.
+var errAccountChanged = errors.New("the name on this bank account has changed since it was confirmed")
+
+// isAccountProblem reports whether only the account's owner can fix this.
+func isAccountProblem(err error) bool {
+	return errors.Is(err, ErrPayoutAccountRequired) || errors.Is(err, errAccountChanged)
+}
+
+// confirmAndLink sets the account TrustCore pays this customer to, the way
+// PayPetal asks: resolve the account, check it's still in the name its owner
+// confirmed when they added it to GigPurse, then link it straight away
+// (PayPetal only accepts one resolved in the last 10 minutes).
+func (d paypetalDeps) confirmAndLink(ctx context.Context, user *domain.User, customerID string) error {
+	if err := d.requirePayoutAccount(user); err != nil {
+		return err
+	}
+	acct := user.PayoutAccount
+	name, err := d.client.ValidateBankAccount(ctx, acct.AccountNumber, acct.BankCode)
+	if isRejection(err) {
+		return ErrPayoutAccountRequired
+	}
+	if err != nil {
+		return err
+	}
+	if acct.AccountName != "" && !strings.EqualFold(strings.Join(strings.Fields(name), " "), strings.Join(strings.Fields(acct.AccountName), " ")) {
+		return errAccountChanged
+	}
+	return d.client.LinkPayoutAccount(ctx, customerID, acct.AccountNumber, acct.BankCode)
+}

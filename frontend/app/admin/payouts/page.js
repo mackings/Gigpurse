@@ -86,6 +86,7 @@ export default function AdminPayouts() {
 
   return (
     <div className="space-y-4">
+      <EscrowAttentionPanel />
       <AutoPayoutPanel auto={auto} />
 
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -272,4 +273,52 @@ function formatTime(iso) {
   return sameDay
     ? `at ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
     : `on ${d.toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}`;
+}
+
+// EscrowAttentionPanel: TrustCore payments that haven't gone through yet, and
+// why. Everything here is retried on its own except "Needs checking".
+function EscrowAttentionPanel() {
+  const { data: items } = useQuery({
+    queryKey: ["admin-escrow-attention"],
+    queryFn: () => apiGet("/admin/escrow/attention"),
+    refetchInterval: 30000,
+  });
+  if (!items?.length) return null;
+  return (
+    <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+      <div>
+        <p className="font-medium text-foreground">TrustCore payments that haven&apos;t gone through</p>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          These are retried automatically, except any marked &ldquo;Needs checking&rdquo;. Don&apos;t pay them by hand, or someone could be
+          paid twice.
+        </p>
+      </div>
+      {items.map((item) => (
+        <div key={item.reference_id} className="flex items-start justify-between gap-4 flex-wrap border-t border-border pt-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">
+              {item.title || "Milestone"}{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {item.intent === "refund" ? "Refund to client" : item.intent === "release" ? "Payment to talent" : "Not moving"} ·{" "}
+                {item.reference_id}
+              </span>
+            </p>
+            <p
+              className={`text-xs mt-1 flex items-start gap-1 ${
+                item.held ? "text-rose-700 dark:text-rose-400" : "text-amber-700 dark:text-amber-400"
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
+              <span>
+                {item.held && "Needs checking: "}
+                {item.error}
+                {!item.held && item.retry_at && ` Next try ${formatTime(item.retry_at)}.`}
+              </span>
+            </p>
+          </div>
+          <p className="font-semibold text-foreground tabular-nums">{formatMoney(item.amount, { decimals: 2 })}</p>
+        </div>
+      ))}
+    </div>
+  );
 }

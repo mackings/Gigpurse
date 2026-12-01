@@ -101,12 +101,15 @@ func (c *Client) CreateSubWalletPayout(ctx context.Context, in SubWalletPayout) 
 // PENDING, PROCESSING, COMPLETED, FAILED or REFUNDED (the bank sent it back);
 // RefundStatus uses the same words for money returned to the sub-wallet.
 type TrustCore struct {
-	Reference    string
-	Status       string // ONGOING or COMPLETED
-	Amount       float64
-	CustomerID   string // who it pays
-	PayoutStatus string
-	RefundStatus string
+	Reference  string
+	Status     string // ONGOING or COMPLETED
+	Amount     float64
+	CustomerID string // who it pays
+	// PayerID is the client who funded it, "" when a sub-wallet did.
+	PayerID        string
+	MerchantCharge float64
+	PayoutStatus   string
+	RefundStatus   string
 }
 
 type trustCoreWire struct {
@@ -118,10 +121,17 @@ type trustCoreWire struct {
 	ReceiverCustomer *struct {
 		CustomerID string `json:"customerId"`
 	} `json:"receiverCustomer"`
+	PayerCustomer *struct {
+		CustomerID string `json:"customerId"`
+	} `json:"payerCustomer"`
+	MerchantCharge float64 `json:"merchantChargeAmount"`
 }
 
 func (w trustCoreWire) state() *TrustCore {
-	t := &TrustCore{Reference: w.Reference, Status: w.Status, Amount: w.Amount, PayoutStatus: w.PayoutStatus, RefundStatus: w.RefundStatus}
+	t := &TrustCore{Reference: w.Reference, Status: w.Status, Amount: w.Amount, MerchantCharge: w.MerchantCharge, PayoutStatus: w.PayoutStatus, RefundStatus: w.RefundStatus}
+	if w.PayerCustomer != nil {
+		t.PayerID = w.PayerCustomer.CustomerID
+	}
 	if w.ReceiverCustomer != nil {
 		t.CustomerID = w.ReceiverCustomer.CustomerID
 	}

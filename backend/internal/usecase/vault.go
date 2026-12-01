@@ -10,13 +10,12 @@ import (
 	"gigpurse/internal/domain"
 )
 
-// ErrReleaseCodeRequired means this money is in TrustVault, where nothing can
-// move — release or refund — without the 6-digit code PayPetal emails to the
-// client who paid. Exported so handlers can answer "release_code_required".
+// ErrReleaseCodeRequired means the client has to enter the 6-digit code
+// emailed to them before this money can be released or refunded. Exported so handlers can answer "release_code_required".
 var ErrReleaseCodeRequired = errors.New("this payment needs the 6-digit code emailed to the client before it can be released")
 
-// errLegacyPayment is any record from before TrustVault. GigPurse no longer
-// talks to the product those used.
+// errLegacyPayment is any record with no provider, from before TrustVault.
+// Nothing acts on those any more.
 var errLegacyPayment = errors.New("this payment was made on an older system — contact support")
 
 const (
@@ -29,27 +28,32 @@ const (
 // vaultAgreementFor loads the agreement behind a milestone and checks the
 // caller is the client who paid it — the only person PayPetal sends codes to.
 func (u *milestoneUsecase) vaultAgreementFor(ctx context.Context, userID, referenceID string) (*domain.EscrowAgreement, *domain.Milestone, error) {
-	agreement, err := u.escrowRepo.GetByReference(ctx, referenceID)
+	agreement, milestone, err := u.payerAgreementFor(ctx, userID, referenceID)
 	if err != nil {
-		return nil, nil, errors.New("payment not found")
-	}
-	if agreement.InitiatorUserID != userID {
-		return nil, nil, errors.New("unauthorized: only the client who paid can do this")
+		return nil, nil, err
 	}
 	if !agreement.IsVault() {
 		return nil, nil, errLegacyPayment
-	}
-	milestone, err := u.milestoneRepo.GetByID(ctx, agreement.ScopeID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("milestone not found: %w", err)
 	}
 	return agreement, milestone, nil
 }
 
 func (u *milestoneUsecase) SendReleaseCode(ctx context.Context, userID, referenceID string) error {
-	_, milestone, err := u.vaultAgreementFor(ctx, userID, referenceID)
+	return u.requestCode(ctx, userID, referenceID, domain.IntentRefund)
+}
+
+// requestCode emails the client a code. A TrustCore one only works for
+// intent; TrustVault has a single kind.
+func (u *milestoneUsecase) requestCode(ctx context.Context, userID, referenceID, intent string) error {
+	agreement, milestone, err := u.payerAgreementFor(ctx, userID, referenceID)
 	if err != nil {
 		return err
+	}
+	if agreement.IsCore() {
+		return u.sendCode(ctx, agreement, milestone, intent)
+	}
+	if !agreement.IsVault() {
+		return errLegacyPayment
 	}
 	if err := codeUsable(milestone); err != nil {
 		return err
@@ -65,7 +69,7 @@ func (u *milestoneUsecase) SendMilestoneReleaseCode(ctx context.Context, contrac
 	if err != nil {
 		return err
 	}
-	return u.SendReleaseCode(ctx, userID, milestone.EscrowReference)
+	return u.requestCode(ctx, userID, milestone.EscrowReference, domain.IntentRelease)
 }
 
 // codeUsable rejects a code request for anything but money the client may
@@ -87,6 +91,13 @@ func (u *milestoneUsecase) Release(ctx context.Context, contractID, milestoneID,
 	_, loaded, _, err := u.loadForTransition(ctx, contractID, milestoneID, userID)
 	if err != nil {
 		return nil, err
+	}
+	if loaded.EscrowProvider == domain.ProviderCore {
+		agreement, milestone, err := u.payerAgreementFor(ctx, userID, loaded.EscrowReference)
+		if err != nil {
+			return nil, err
+		}
+		return u.clientMoveCore(ctx, agreement, milestone, domain.IntentRelease, code)
 	}
 	agreement, milestone, err := u.vaultAgreementFor(ctx, userID, loaded.EscrowReference)
 	if err != nil {
@@ -292,30 +303,30 @@ func (u *milestoneUsecase) nudgeOverdueReleases(ctx context.Context) {
 		return
 	}
 	for _, m := range funded {
-		if m.EscrowProvider != domain.ProviderVault || m.ReleaseRequestedAt == nil || time.Since(*m.ReleaseRequestedAt) < nudgeReleaseAfter {
+		if m.EscrowProvider == "" || m.ReleaseRequestedAt == nil || time.Since(*m.ReleaseRequestedAt) < nudgeReleaseAfter {
 			continue
 		}
 		if contract, err := u.contractRepo.GetByID(ctx, m.ContractID); err == nil {
-			u.nudgeVaultRelease(ctx, contract, m)
+			u.nudgeRelease(ctx, contract, m)
 		}
 	}
 }
 
-// nudgeVaultRelease: nobody but the client can release TrustVault money, so
+// nudgeRelease: only the client can release money that isn't under dispute, so
 // all the system can do is keep asking them and tell the talent how to
 // escalate.
-func (u *milestoneUsecase) nudgeVaultRelease(ctx context.Context, contract *domain.Contract, m *domain.Milestone) {
+func (u *milestoneUsecase) nudgeRelease(ctx context.Context, contract *domain.Contract, m *domain.Milestone) {
 	now := time.Now()
 	if m.ReleaseNudgedAt != nil && now.Sub(*m.ReleaseNudgedAt) < vaultNudgeEvery {
 		return
 	}
 	first := m.ReleaseNudgedAt == nil
 	m.ReleaseNudgedAt = &now
-	if err := u.milestoneRepo.Update(ctx, m); err != nil {
+	if saved, err := u.milestoneRepo.UpdateIfStatus(ctx, m, "funded"); err != nil || !saved {
 		return
 	}
 	u.notify(ctx, contract.ClientID, "Please release this payment",
-		fmt.Sprintf("The talent asked for '%s' over 48 hours ago. Release it with the code PayPetal emails you, or open a dispute.", m.Title), contract.ID)
+		fmt.Sprintf("The talent asked for '%s' over 48 hours ago. Release it with the code emailed to you, or open a dispute.", m.Title), contract.ID)
 	if first {
 		u.notify(ctx, contract.MusicianID, "The client hasn't released your payment",
 			fmt.Sprintf("It's been 48 hours since you asked for '%s'. We've reminded the client. You can open a dispute and a moderator will step in.", m.Title), contract.ID)
