@@ -88,12 +88,8 @@ func (u *walletUsecase) ListEscrowHoldings(ctx context.Context, userID string) (
 		// Only money genuinely still held counts: PENDING means the
 		// checkout was never completed, and any payout/refund status other
 		// than NONE means it's already settled away from escrow.
-		// TrustCore money on its way is still listed until it arrives.
-		switch {
-		case a.Status != "ONGOING":
-			continue
-		case a.IsCore():
-		case !a.IsVault() || a.PayoutStatus != "NONE" || a.RefundStatus != "NONE":
+		// Money on its way is still listed until it arrives.
+		if !a.IsCore() || a.Status != "ONGOING" || a.Settled {
 			continue
 		}
 
@@ -103,7 +99,7 @@ func (u *walletUsecase) ListEscrowHoldings(ctx context.Context, userID string) (
 		case "milestone":
 			if m, err := u.milestoneRepo.GetByID(ctx, a.ScopeID); err == nil {
 				title = m.Title
-				disputed = m.Status == "disputed" || m.Status == "settling"
+				disputed = m.Status == "disputed"
 			}
 		}
 		if title == "" {
@@ -123,7 +119,6 @@ func (u *walletUsecase) ListEscrowHoldings(ctx context.Context, userID string) (
 			Amount:           a.AmountNaira,
 			RefundAmount:     a.RefundTotal(),
 			Disputed:         disputed,
-			Provider:         a.Provider,
 			Moving:           a.Intent,
 			CreatedAt:        a.CreatedAt,
 		})

@@ -39,8 +39,8 @@ type EscrowAgreement struct {
 	// (TrustCore, feePayer MERCHANT). AmountNaira is already net of it.
 	PayPetalFeeNaira float64 `json:"paypetal_fee,omitempty" bson:"paypetal_fee_naira,omitempty"`
 
-	// Provider is "trustcore" or "trustvault", or "" on records from before
-	// either (which nothing acts on any more).
+	// Provider is "trustcore". Records from earlier systems ("trustvault",
+	// or "" before that) are kept as history and nothing acts on them.
 	Provider string `json:"provider,omitempty" bson:"provider,omitempty"`
 
 	// PayPetalReference is PayPetal's own reference for this agreement.
@@ -50,7 +50,7 @@ type EscrowAgreement struct {
 	PayoutStatus string `json:"payout_status" bson:"payout_status"` // NONE, PENDING, COMPLETED, ...
 	RefundStatus string `json:"refund_status" bson:"refund_status"` // NONE, PENDING, COMPLETED, ...
 
-	// TrustCore only. Every change to a TrustCore record after it's created
+	// Every change to a TrustCore record after it's created
 	// goes through UpdateIfUnchanged, which checks and bumps Rev.
 	//
 	// Intent is where the money has been told to go: "release" (the talent)
@@ -78,6 +78,24 @@ type EscrowAgreement struct {
 	UpdatedAt time.Time `json:"updated_at" bson:"updated_at"`
 }
 
+// EscrowPayment is one TrustCore payment, for the admin page.
+type EscrowPayment struct {
+	ReferenceID   string    `json:"reference_id"`
+	ContractID    string    `json:"contract_id"`
+	Title         string    `json:"title"`
+	ClientName    string    `json:"client_name"`
+	TalentName    string    `json:"talent_name"`
+	ClientPaid    float64   `json:"client_paid"` // talent's share + GigPurse's fee (PayPetal's fee, if added, is on top)
+	TalentAmount  float64   `json:"talent_amount"`
+	GigPurseFee   float64   `json:"gigpurse_fee"`
+	PayPetalFee   float64   `json:"paypetal_fee,omitempty"` // only when taken from the escrow
+	Stage         string    `json:"stage"`                  // awaiting_payment, held, releasing, released, refunding, refunded
+	Problem       string    `json:"problem,omitempty"`
+	NeedsChecking bool      `json:"needs_checking,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
+	LastChangedAt time.Time `json:"last_changed_at"`
+}
+
 // EscrowAttention is a TrustCore payment that's stuck, for the admin page.
 type EscrowAttention struct {
 	ReferenceID string     `json:"reference_id"`
@@ -97,17 +115,12 @@ func (a *EscrowAgreement) RefundTotal() float64 {
 	return a.AmountNaira + a.PlatformFeeNaira
 }
 
-// IsVault reports whether this money is in TrustVault, where it can only be
-// moved with a code emailed to the client, and only to GigPurse's own wallet.
-func (a *EscrowAgreement) IsVault() bool { return a.Provider == ProviderVault }
-
 // IsCore reports whether this money is in TrustCore, where GigPurse decides
 // when to release it (straight to the talent's bank) or refund it.
 func (a *EscrowAgreement) IsCore() bool { return a.Provider == ProviderCore }
 
 const (
-	ProviderVault = "trustvault"
-	ProviderCore  = "trustcore"
+	ProviderCore = "trustcore"
 
 	IntentRelease = "release"
 	IntentRefund  = "refund"
@@ -126,6 +139,8 @@ type EscrowAgreementRepository interface {
 	// ListNeedingAttention finds unsettled TrustCore agreements with a
 	// MoveError.
 	ListNeedingAttention(ctx context.Context) ([]*EscrowAgreement, error)
+	// ListRecentCore returns the newest TrustCore agreements first.
+	ListRecentCore(ctx context.Context, limit int) ([]*EscrowAgreement, error)
 	// ListStalePending finds agreements still awaiting payment past a
 	// cutoff, for the abandoned-checkout sweep to revert.
 	ListStalePending(ctx context.Context, olderThan time.Time) ([]*EscrowAgreement, error)

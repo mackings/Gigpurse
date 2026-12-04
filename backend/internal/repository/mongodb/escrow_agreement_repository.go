@@ -9,6 +9,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 type escrowAgreementRepository struct {
@@ -132,6 +133,19 @@ func (r *escrowAgreementRepository) ListNeedingAttention(ctx context.Context) ([
 
 func (r *escrowAgreementRepository) find(ctx context.Context, filter bson.M) ([]*domain.EscrowAgreement, error) {
 	cursor, err := r.collection.Find(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	var out []*domain.EscrowAgreement
+	if err := cursor.All(ctx, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (r *escrowAgreementRepository) ListRecentCore(ctx context.Context, limit int) ([]*domain.EscrowAgreement, error) {
+	cursor, err := r.collection.Find(ctx, bson.M{"provider": domain.ProviderCore},
+		options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}}).SetLimit(int64(limit)))
 	if err != nil {
 		return nil, err
 	}

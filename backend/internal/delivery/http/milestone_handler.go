@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"gigpurse/internal/domain"
 	"gigpurse/internal/usecase"
@@ -31,6 +32,22 @@ func (h *MilestoneHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/milestones/cancel", JWTMiddleware(h.Cancel))
 	mux.HandleFunc("/milestones/request-release", JWTMiddleware(h.RequestRelease))
 	mux.HandleFunc("GET /admin/escrow/attention", JWTMiddleware(h.EscrowAttention))
+	mux.HandleFunc("GET /admin/escrow/payments", JWTMiddleware(h.EscrowPayments))
+}
+
+// EscrowPayments lists the latest payments and where each one is.
+func (h *MilestoneHandler) EscrowPayments(w http.ResponseWriter, r *http.Request) {
+	if _, role, ok := GetUserFromContext(r.Context()); !ok || role != "admin" {
+		respondError(w, http.StatusForbidden, "admin_required", "forbidden: admin role required")
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	payments, err := h.milestoneUsecase.CorePayments(r.Context(), limit)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, "escrow_payments_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "payments", payments)
 }
 
 // EscrowAttention lists TrustCore payments that are stuck, and why.
@@ -332,8 +349,8 @@ func (h *MilestoneHandler) Release(w http.ResponseWriter, r *http.Request) {
 	respondSuccess(w, http.StatusOK, "milestone released successfully", milestone)
 }
 
-// SendReleaseCode emails the client the code a release needs: from PayPetal
-// for TrustVault, from GigPurse for TrustCore.
+// SendReleaseCode emails the client the code GigPurse needs before it releases
+// the money.
 func (h *MilestoneHandler) SendReleaseCode(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := GetUserFromContext(r.Context())
 	if !ok {

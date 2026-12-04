@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -34,14 +32,7 @@ type milestoneUsecase struct {
 	broadcaster     Broadcaster
 	escrowRepo      domain.EscrowAgreementRepository
 	frontendBaseURL string
-	payouts         domain.PayoutRepository
-
-	// provider is the escrow product new payments use. See core_escrow.go for
-	// TrustCore and vault.go for TrustVault.
-	provider string
-	// coreContracts use TrustCore for new payments whatever provider says.
-	coreContracts map[string]bool
-	codes         domain.EscrowCodeRepository
+	codes           domain.EscrowCodeRepository
 	// coreBusy holds the references being moved right now, so only one step
 	// is taken on each at a time; corePass does the same for a whole pass.
 	coreBusy  sync.Map
@@ -49,10 +40,6 @@ type milestoneUsecase struct {
 	corePolls pollTimes
 }
 
-// NewMilestoneUsecase: provider is domain.ProviderCore or
-// domain.ProviderVault. It only affects payments not yet started; each one
-// finishes on the product it started on. coreContracts lists contracts whose
-// new payments use TrustCore regardless, to try it without moving everyone.
 func NewMilestoneUsecase(
 	milestoneRepo domain.MilestoneRepository,
 	contractRepo domain.ContractRepository,
@@ -64,17 +51,8 @@ func NewMilestoneUsecase(
 	userRepo domain.UserRepository,
 	escrowRepo domain.EscrowAgreementRepository,
 	frontendBaseURL string,
-	payouts domain.PayoutRepository,
 	codes domain.EscrowCodeRepository,
-	provider string,
-	coreContracts ...string,
 ) domain.MilestoneUsecase {
-	onCore := map[string]bool{}
-	for _, id := range coreContracts {
-		if id = strings.TrimSpace(id); id != "" {
-			onCore[id] = true
-		}
-	}
 	return &milestoneUsecase{
 		paypetalDeps:    paypetalDeps{client: paypetalClient, userRepo: userRepo},
 		milestoneRepo:   milestoneRepo,
@@ -85,10 +63,7 @@ func NewMilestoneUsecase(
 		broadcaster:     broadcaster,
 		escrowRepo:      escrowRepo,
 		frontendBaseURL: frontendBaseURL,
-		payouts:         payouts,
 		codes:           codes,
-		provider:        provider,
-		coreContracts:   onCore,
 	}
 }
 
@@ -353,8 +328,9 @@ func (u *milestoneUsecase) Counter(ctx context.Context, contractID, milestoneID,
 	return milestone, nil
 }
 
-// Fund starts an escrow payment for an accepted milestone and returns a hosted
-// checkout URL — see FinalizeFund for what happens once it's paid.
+// Fund starts a TrustCore payment for an accepted milestone and returns
+// PayPetal's checkout URL — see fundCore, and FinalizeFund for what happens
+// once it's paid.
 func (u *milestoneUsecase) Fund(ctx context.Context, contractID, milestoneID, userID string) (string, string, error) {
 	contract, milestone, _, err := u.loadForTransition(ctx, contractID, milestoneID, userID)
 	if err != nil {
@@ -366,7 +342,6 @@ func (u *milestoneUsecase) Fund(ctx context.Context, contractID, milestoneID, us
 	if milestone.Status != "accepted" {
 		return "", "", errors.New("milestone must be accepted by both parties before it can be funded")
 	}
-
 	client, err := u.userRepo.GetByID(ctx, contract.ClientID)
 	if err != nil {
 		return "", "", fmt.Errorf("client not found: %w", err)
@@ -375,197 +350,41 @@ func (u *milestoneUsecase) Fund(ctx context.Context, contractID, milestoneID, us
 	if err != nil {
 		return "", "", fmt.Errorf("musician not found: %w", err)
 	}
-	if u.providerFor(milestone) == domain.ProviderCore {
-		return u.fundCore(ctx, contract, milestone, client, musician)
-	}
-	payoutAccountMissing := func(err error) (string, string, error) {
-		u.notify(ctx, musician.ID, "Add your bank account to get paid",
-			fmt.Sprintf("A milestone payment for '%s' is waiting on you to add a payout account.", milestone.Title), contractID)
-		return "", "", err
-	}
-	// Checked before any money can be paid in: without the talent's account
-	// it can't be paid out, without the client's it can't be refunded.
-	if err := u.verifyPayoutAccount(ctx, musician); err != nil {
-		if errors.Is(err, ErrPayoutAccountRequired) {
-			return payoutAccountMissing(err)
-		}
-		return "", "", fmt.Errorf("failed to check the talent's bank account: %w", err)
-	}
-	if err := u.verifyPayoutAccount(ctx, client); err != nil {
-		if errors.Is(err, ErrPayoutAccountRequired) {
-			return "", "", errors.New("add a working bank account on the Wallet page before paying — it's where a refund would be sent")
-		}
-		return "", "", fmt.Errorf("failed to check your bank account: %w", err)
-	}
-	clientCustomerID, err := u.ensureCustomer(ctx, client)
-	if err != nil {
-		return "", "", fmt.Errorf("failed to register client with payment provider: %w", err)
-	}
-
-	// The client pays the agreed price plus GigPurse's service fee into
-	// TrustVault; the talent's share is paid out of that after release, and
-	// GigPurse keeps the rest. See pricing.go for the split.
-	//
-	// A legacy "Dispute settlement" milestone (DisputeID set) is fee-free.
-	talentAmount := TalentTakeHome(milestone.Amount)
-	platformFee := PlatformFee(milestone.Amount)
-	if milestone.DisputeID != "" {
-		talentAmount = milestone.Amount
-		platformFee = 0
-	}
-
-	// PayPetal's hosted checkout prepends its own "MCH-" prefix before
-	// generating a bank-transfer virtual account, and rejects anything past
-	// 35 chars at that point (confirmed live: "milestone:" + a 24-char
-	// Mongo ID is 34 chars, +4 for "MCH-" = 38, over the limit — every
-	// bank-transfer milestone payment 400'd on PayPetal's /pay/create-account
-	// step). Keep this prefix short enough to leave headroom.
-	//
-	// Letters and digits only. Earlier references were "ms:<id>", and live
-	// bank-transfer payments made against them were never matched by
-	// PayPetal; every reference in their docs sticks to letters, digits and
-	// dashes.
-	reference := "ms" + milestoneID
-	// PayPetal appends "?status=...&txnId=..." to this URL itself, blindly
-	// (no check for an existing "?") — so reference must ride in the path,
-	// never a query string, or we get a broken double-"?" redirect.
-	redirectURL := u.frontendBaseURL + "/contracts/pending/" + url.PathEscape(reference)
-
-	result, err := u.client.CreateVaultAgreement(ctx, paypetal.CreateVaultInput{
-		ReferenceID: reference,
-		CustomerID:  clientCustomerID,
-		Currency:    "NGN",
-		Amount:      paypetal.FormatAmount(talentAmount + platformFee),
-		Description: fmt.Sprintf("GigPurse milestone: %s", milestone.Title),
-		RedirectURL: redirectURL,
-	})
-	if err != nil {
-		return "", "", fmt.Errorf("failed to start payment: %w", err)
-	}
-
-	agreement := &domain.EscrowAgreement{
-		ReferenceID:         reference,
-		ScopeType:           "milestone",
-		ScopeID:             milestoneID,
-		ContractID:          contractID,
-		InitiatorCustomerID: clientCustomerID,
-		InitiatorUserID:     contract.ClientID,
-		CounterpartyUserID:  contract.MusicianID,
-		AmountNaira:         talentAmount,
-		PlatformFeeNaira:    platformFee,
-		Provider:            domain.ProviderVault,
-		PayPetalReference:   result.Reference,
-		Status:              "PENDING",
-		PayoutStatus:        "NONE",
-		RefundStatus:        "NONE",
-	}
-	// Reopening an unpaid checkout: PayPetal hands back the same pending
-	// transaction for the same reference, so refresh the record already on
-	// file instead of adding a second one for one payment.
-	if existing, err := u.escrowRepo.GetByReference(ctx, reference); err == nil && existing.Status == "PENDING" {
-		agreement.ID = existing.ID
-		agreement.CreatedAt = existing.CreatedAt
-		if err := u.escrowRepo.Update(ctx, agreement); err != nil {
-			return "", "", fmt.Errorf("failed to record escrow agreement: %w", err)
-		}
-	} else if err := u.escrowRepo.Create(ctx, agreement); err != nil {
-		return "", "", fmt.Errorf("failed to record escrow agreement: %w", err)
-	}
-
-	milestone.EscrowReference = reference
-	milestone.EscrowProvider = domain.ProviderVault
-	if err := u.milestoneRepo.Update(ctx, milestone); err != nil {
-		return "", "", err
-	}
-
-	return result.PaymentURL, reference, nil
+	return u.fundCore(ctx, contract, milestone, client, musician)
 }
 
-// FinalizeFund confirms a milestone payment and flips it to "funded" — the
-// step after Fund. Called from the webhook handler, the reconciler and a
-// frontend poll; idempotent against all of them firing.
+// FinalizeFund confirms a milestone payment and flips it to "funded" — see
+// finalizeCore. Called from the webhook handler, the reconciler and a frontend
+// poll; idempotent against all of them firing. Payments from earlier systems
+// are history, and nothing acts on them.
 func (u *milestoneUsecase) FinalizeFund(ctx context.Context, reference string) (*domain.Milestone, error) {
 	agreement, err := u.escrowRepo.GetByReference(ctx, reference)
 	if err != nil {
 		return nil, fmt.Errorf("escrow agreement not found: %w", err)
 	}
+	if !agreement.IsCore() {
+		return nil, errLegacyPayment
+	}
 	milestone, err := u.milestoneRepo.GetByID(ctx, agreement.ScopeID)
 	if err != nil {
 		return nil, fmt.Errorf("milestone not found: %w", err)
 	}
-	if agreement.IsCore() {
-		return u.finalizeCore(ctx, agreement, milestone)
-	}
-	if milestone.Status == "funded" || milestone.Status == "released" {
-		return milestone, nil // already finalized
-	}
-
-	if !agreement.IsVault() {
-		return nil, errLegacyPayment
-	}
-	state, err := u.client.GetVaultAgreement(ctx, reference)
-	if err != nil {
-		return nil, fmt.Errorf("failed to confirm payment: %w", err)
-	}
-	if !state.Paid() {
-		return nil, fmt.Errorf("payment not yet confirmed (status: %s)", state.Status)
-	}
-
-	// Claim this milestone before recording anything — PayPetal's webhook
-	// and GigPurse's own reconciler sweep can both reach this point for the
-	// same payment within moments of each other (confirmed live: both read
-	// "accepted" before either had written "funded", then both proceeded
-	// to double-record the funding transaction, and one silently stomped
-	// the other's later "released" back down to "funded"). Only the
-	// winner of this atomic swap records anything below.
-	won, err := u.milestoneRepo.CompareAndSwapStatus(ctx, milestone.ID, "accepted", "funded")
-	if err != nil {
-		return nil, err
-	}
-	if !won {
-		return u.milestoneRepo.GetByID(ctx, milestone.ID)
-	}
-	milestone.Status = "funded"
-
-	agreement.Status = "ONGOING"
-	_ = u.escrowRepo.Update(ctx, agreement)
-
-	// The client's actual charge is amount + platform fee — milestone.Amount
-	// is just the agreed price, not what left their payment method.
-	_ = u.walletRepo.AddTransaction(ctx, &domain.Transaction{
-		UserID: agreement.InitiatorUserID, Type: "escrow_hold", Amount: agreement.AmountNaira + agreement.PlatformFeeNaira,
-		Description: fmt.Sprintf("Escrow funded: %s", milestone.Title), Reference: reference,
-	})
-	u.notify(ctx, agreement.CounterpartyUserID, "Escrow funded",
-		fmt.Sprintf("Escrow funded for milestone '%s' (%s).", milestone.Title, formatNaira(milestone.Amount)), milestone.ContractID)
-
-	return milestone, nil
+	return u.finalizeCore(ctx, agreement, milestone)
 }
 
 // RequestRefund lets the client who funded a milestone pull the escrow back
-// before it's released, with the code emailed to them. TrustCore returns it to
-// their bank; from TrustVault it lands in GigPurse's wallet and is paid out.
+// before it's released, with the code GigPurse emailed them. PayPetal returns
+// it to their bank.
 func (u *milestoneUsecase) RequestRefund(ctx context.Context, clientID, referenceID, code string) error {
 	agreement, milestone, err := u.payerAgreementFor(ctx, clientID, referenceID)
 	if err != nil {
 		return err
 	}
-	if agreement.IsCore() {
-		_, err := u.clientMoveCore(ctx, agreement, milestone, domain.IntentRefund, code)
-		return err
-	}
-	if !agreement.IsVault() {
+	if !agreement.IsCore() {
 		return errLegacyPayment
 	}
-	switch milestone.Status {
-	case "funded":
-		_, err = u.settleVault(ctx, agreement, milestone, 0, code)
-		return err
-	case "disputed":
-		return errors.New("this payment is under dispute — a moderator has to settle it")
-	default:
-		return errors.New("this milestone isn't currently funded")
-	}
+	_, err = u.clientMoveCore(ctx, agreement, milestone, domain.IntentRefund, code)
+	return err
 }
 
 // CancelAccepted cancels a still-`accepted` milestone — ungated (caller

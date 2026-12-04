@@ -68,9 +68,7 @@ type EscrowHolding struct {
 	// platform fee the client paid on top of it.
 	RefundAmount float64 `json:"refund_amount"`
 	Disputed     bool    `json:"disputed"`
-	// Provider is "trustcore" or "trustvault". Moving is "release" or
-	// "refund" while TrustCore money is on its way.
-	Provider  string    `json:"provider"`
+	// Moving is "release" or "refund" while the money is on its way.
 	Moving    string    `json:"moving,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }

@@ -369,7 +369,7 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 	if fundStart.PaymentURL == "" || fundStart.Reference == "" {
 		t.Fatalf("expected a payment URL and reference from milestone Fund, got %+v", fundStart)
 	}
-	app.paypetal.SimulateVaultPaid(fundStart.Reference)
+	app.paypetal.PayCore(fundStart.Reference)
 
 	var funded domain.Milestone
 	client.post("/milestones/fund/finalize", clientToken, map[string]any{"reference": fundStart.Reference}, http.StatusOK, &funded)
@@ -377,22 +377,17 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 		t.Fatalf("expected milestone funded, got %s", funded.Status)
 	}
 
-	var released domain.Milestone
+	var releasing domain.Milestone
 	client.post("/milestones/release/code", clientToken, map[string]any{"contract_id": contracts[0].ID, "milestone_id": proposed[0].ID}, http.StatusOK, nil)
 	client.post("/milestones/release", clientToken, map[string]any{
-		"contract_id": contracts[0].ID, "milestone_id": proposed[0].ID, "code": memory.VaultCode,
-	}, http.StatusOK, &released)
-	if released.Status != "released" {
-		t.Fatalf("expected milestone released, got %s", released.Status)
+		"contract_id": contracts[0].ID, "milestone_id": proposed[0].ID, "code": testEscrowCode,
+	}, http.StatusOK, &releasing)
+	if releasing.Status != "releasing" {
+		t.Fatalf("expected milestone on its way, got %s", releasing.Status)
 	}
-
-	// The release lands in GigPurse's wallet; an admin sends it on.
-	var due []domain.Payout
-	client.get("/admin/payouts", adminToken, http.StatusOK, &due)
-	if len(due) != 1 || due[0].Amount != 90 {
-		t.Fatalf("expected one 90 payout due, got %#v", due)
-	}
-	client.post("/admin/payouts/mark-paid", adminToken, map[string]any{"id": due[0].ID, "note": "NIP-1"}, http.StatusOK, nil)
+	// PayPetal sends it straight to the talent's bank.
+	app.paypetal.SettleTransfer(fundStart.Reference, "COMPLETED")
+	client.post("/webhooks/paypetal", "", map[string]any{"event": "trustcore.payment.completed", "reference": fundStart.Reference}, http.StatusOK, nil)
 
 	var musicianTxs []domain.Transaction
 	client.get("/wallet/transactions", musicianToken, http.StatusOK, &musicianTxs)
@@ -441,7 +436,7 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 		Reference string `json:"reference"`
 	}
 	client.post("/milestones/fund", clientToken, map[string]any{"contract_id": contracts[0].ID, "milestone_id": secondMilestoneID}, http.StatusOK, &secondFundStart)
-	app.paypetal.SimulateVaultPaid(secondFundStart.Reference)
+	app.paypetal.PayCore(secondFundStart.Reference)
 	client.post("/milestones/fund/finalize", clientToken, map[string]any{"reference": secondFundStart.Reference}, http.StatusOK, nil)
 
 	var cancelled domain.Milestone
@@ -464,7 +459,8 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 	client.post("/disputes/join", adminToken, map[string]any{"dispute_id": milestoneDispute.ID}, http.StatusOK, nil)
 
 	// Partial ruling: the talent's share is 180 (200 minus 10% commission) —
-	// award 100 of it. The client confirms, then both halves are owed.
+	// award 100 of it. PayPetal can't split the payment, so it's refunded in
+	// full and the client owes the talent 100 as a settlement.
 	var partialResolved domain.Dispute
 	client.post("/admin/disputes/resolve", adminToken, map[string]any{
 		"dispute_id": milestoneDispute.ID, "resolution": "Partial: some work was delivered", "talent_amount": 100,
@@ -472,20 +468,19 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 	if partialResolved.TalentAmountNaira != 100 {
 		t.Fatalf("expected dispute to record a talent_amount of 100, got %v", partialResolved.TalentAmountNaira)
 	}
-	second := map[string]any{"contract_id": contracts[0].ID, "milestone_id": secondMilestoneID, "code": memory.VaultCode}
-	client.post("/milestones/release/code", clientToken, second, http.StatusOK, nil)
-	var settled domain.Milestone
-	client.post("/milestones/release", clientToken, second, http.StatusOK, &settled)
-	if settled.Status != "released" {
-		t.Fatalf("expected the ruling to settle, got %q", settled.Status)
+	var afterRuling []domain.Milestone
+	client.get("/milestones?contract_id="+contracts[0].ID, clientToken, http.StatusOK, &afterRuling)
+	var owedSettlement float64
+	for _, m := range afterRuling {
+		switch {
+		case m.ID == secondMilestoneID && m.Status != "refunding":
+			t.Fatalf("expected the payment refunded in full, got %q", m.Status)
+		case m.Title == "Dispute settlement":
+			owedSettlement = m.Amount
+		}
 	}
-	client.get("/admin/payouts", adminToken, http.StatusOK, &due)
-	owed := map[string]float64{}
-	for _, p := range due {
-		owed[p.Kind] = p.Amount
-	}
-	if len(due) != 2 || owed[domain.PayoutTalent] != 100 || owed[domain.PayoutRefund] != 110 {
-		t.Fatalf("expected 100 to the talent and 110 back to the client, got %#v", owed)
+	if owedSettlement != 100 {
+		t.Fatalf("expected the client to owe the talent 100, got %v", owedSettlement)
 	}
 
 	client.get("/admin/analytics", adminToken, http.StatusOK, nil)
@@ -566,7 +561,7 @@ func TestFinalizeFund_ConcurrentCallsAreSerialized(t *testing.T) {
 		Reference  string `json:"reference"`
 	}
 	client.post("/milestones/fund", clientToken, map[string]any{"contract_id": contract.ID, "milestone_id": milestoneID}, http.StatusOK, &fundStart)
-	app.paypetal.SimulateVaultPaid(fundStart.Reference)
+	app.paypetal.PayCore(fundStart.Reference)
 
 	const concurrentCalls = 20
 	var wg sync.WaitGroup
@@ -635,9 +630,7 @@ type testApp struct {
 	paypetal        *memory.PayPetalFake
 	userRepo        *memoryUserRepo
 	escrowRepo      domain.EscrowAgreementRepository
-	payoutRepo      domain.PayoutRepository
 	milestones      domain.MilestoneUsecase
-	payouts         domain.PayoutUsecase
 	milestoneRepo   domain.MilestoneRepository
 	contractRepo    domain.ContractRepository
 	codes           domain.EscrowCodeRepository
@@ -646,18 +639,15 @@ type testApp struct {
 
 const testWebhookSecret = "PPTL-sec_test-X"
 
-func newTestApp() *testApp { return newTestAppWith("") }
+// testEscrowCode is the code GigPurse "emails" in every test.
+const testEscrowCode = "246810"
 
-// newTestAppWith turns automatic payouts on when autoPayoutWallet names a
-// payout sub-wallet.
-func newTestAppWith(autoPayoutWallet string) *testApp {
-	return newTestAppOn(autoPayoutWallet, domain.ProviderVault)
+func TestMain(m *testing.M) {
+	usecase.NewEscrowCode = func() (string, error) { return testEscrowCode, nil }
+	os.Exit(m.Run())
 }
 
-// newTestAppOn also chooses the escrow product for new payments.
-func newTestAppOn(autoPayoutWallet, escrowProvider string) *testApp {
-	return newTestAppSharing(newTestStore(), autoPayoutWallet, escrowProvider)
-}
+func newTestApp() *testApp { return newTestAppSharing(newTestStore()) }
 
 // testStore is everything that outlives a restart.
 type testStore struct {
@@ -677,7 +667,7 @@ func newTestStore() testStore {
 	}
 }
 
-func newTestAppSharing(store testStore, autoPayoutWallet, escrowProvider string, coreContracts ...string) *testApp {
+func newTestAppSharing(store testStore) *testApp {
 	userRepo := store.userRepo
 	jobRepo := newMemoryJobRepo()
 	chatRepo := newMemoryChatRepo()
@@ -690,7 +680,6 @@ func newTestAppSharing(store testStore, autoPayoutWallet, escrowProvider string,
 	walletRepo := store.walletRepo
 	milestoneRepo := store.milestoneRepo
 	escrowRepo := store.escrowRepo
-	payoutRepo := memory.NewPayoutRepository()
 	paypetalFake := store.paypetal
 	hub := delivery.NewHub()
 	const testFrontendBaseURL = "https://gigpurse.test"
@@ -704,7 +693,7 @@ func newTestAppSharing(store testStore, autoPayoutWallet, escrowProvider string,
 	dashboardUsecase := usecase.NewDashboardUsecase(jobUsecase, contractUsecase, reviewUsecase)
 	adminUsecase := &memoryAdminUsecase{users: userRepo, jobs: jobRepo, chats: chatRepo, contracts: contractRepo, disputes: disputeRepo, milestones: milestoneRepo, escrow: escrowRepo, jobUsecase: jobUsecase}
 	codes := memory.NewEscrowCodeRepository()
-	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalFake, userRepo, escrowRepo, testFrontendBaseURL, payoutRepo, codes, escrowProvider, coreContracts...)
+	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalFake, userRepo, escrowRepo, testFrontendBaseURL, codes)
 	walletUsecase := usecase.NewWalletUsecase(walletRepo, userRepo, escrowRepo, jobRepo, milestoneRepo, jobUsecase, milestoneUsecase)
 	disputeUsecase := usecase.NewDisputeUsecase(disputeRepo, contractRepo, notifRepo, chatRepo, userRepo, jobRepo, walletRepo, milestoneUsecase, paypetalFake, escrowRepo)
 	payoutAccountUsecase := usecase.NewPayoutAccountUsecase(paypetalFake, userRepo, contractRepo, milestoneRepo, notifRepo)
@@ -731,13 +720,11 @@ func newTestAppSharing(store testStore, autoPayoutWallet, escrowProvider string,
 	delivery.NewWalletHandler(walletUsecase).RegisterRoutes(mux)
 	delivery.NewMilestoneHandler(milestoneUsecase, disputeUsecase).RegisterRoutes(mux)
 	delivery.NewPayoutAccountHandler(payoutAccountUsecase).RegisterRoutes(mux)
-	payoutUsecase := usecase.NewPayoutUsecase(payoutRepo, escrowRepo, walletRepo, userRepo, notifRepo, paypetalFake, autoPayoutWallet, testFrontendBaseURL)
-	delivery.NewPayoutHandler(payoutUsecase).RegisterRoutes(mux)
-	webhooks := delivery.NewPayPetalWebhookHandler(testWebhookSecret, escrowRepo, milestoneUsecase, payoutUsecase)
+	webhooks := delivery.NewPayPetalWebhookHandler(testWebhookSecret, escrowRepo, milestoneUsecase)
 	webhooks.Run = func(work func()) { work() }
 	webhooks.RegisterRoutes(mux)
 
-	return &testApp{mux: mux, resetRepo: resetRepo, emailVerifyRepo: emailVerifyRepo, paypetal: paypetalFake, userRepo: userRepo, escrowRepo: escrowRepo, payoutRepo: payoutRepo, milestones: milestoneUsecase, payouts: payoutUsecase, milestoneRepo: milestoneRepo, contractRepo: contractRepo, codes: codes, store: store}
+	return &testApp{mux: mux, resetRepo: resetRepo, emailVerifyRepo: emailVerifyRepo, paypetal: paypetalFake, userRepo: userRepo, escrowRepo: escrowRepo, milestones: milestoneUsecase, milestoneRepo: milestoneRepo, contractRepo: contractRepo, codes: codes, store: store}
 }
 
 // sign signs a webhook body the way PayPetal does.
@@ -1956,8 +1943,4 @@ func TestSignUp_DuplicatePhoneRejected(t *testing.T) {
 		"email": "different-email@example.com", "password": "password123", "role": "musician",
 		"name": "Second Owner", "phone": sharedPhone, "accepted_terms": true,
 	}, http.StatusBadRequest, nil)
-}
-
-func TestMain(m *testing.M) {
-	os.Exit(m.Run())
 }

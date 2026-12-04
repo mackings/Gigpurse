@@ -96,25 +96,30 @@ func (u *adminUsecase) GetAnalytics(ctx context.Context) (*domain.AdminAnalytics
 		return nil, err
 	}
 
-	// Funded agreements only — status != PENDING means the client actually
-	// paid, matching the same set FinalizeFund/FinalizeHire operate on.
-	funded := bson.M{"status": bson.M{"$ne": "PENDING"}}
-	totalRevenue, err := u.sumField(ctx, "escrow_agreements", funded, "platform_fee_naira")
+	// Money PayPetal actually confirmed, through TrustCore or the TrustVault
+	// it replaced. Records from before TrustVault never reliably meant a real
+	// payment, so they're left out.
+	confirmed := bson.M{"provider": bson.M{"$in": bson.A{domain.ProviderCore, "trustvault"}}, "status": bson.M{"$ne": "PENDING"}}
+	// GigPurse's fee is returned with a refund, so refunded payments earned
+	// nothing.
+	earned := bson.M{"provider": confirmed["provider"], "status": confirmed["status"], "refund_status": bson.M{"$nin": bson.A{"COMPLETED", "DUE"}}}
+	totalRevenue, err := u.sumField(ctx, "escrow_agreements", earned, "platform_fee_naira")
 	if err != nil {
 		return nil, err
 	}
-	totalGMV, err := u.sumFields(ctx, "escrow_agreements", funded, "amount_naira", "platform_fee_naira")
+	// What clients paid (before any fee PayPetal added at checkout).
+	totalGMV, err := u.sumFields(ctx, "escrow_agreements", confirmed, "amount_naira", "platform_fee_naira", "paypetal_fee_naira")
 	if err != nil {
 		return nil, err
 	}
 	heldInEscrow, err := u.sumField(ctx, "escrow_agreements", bson.M{
-		"status": "ONGOING", "payout_status": "NONE", "refund_status": "NONE",
+		"provider": domain.ProviderCore, "status": "ONGOING", "settled": bson.M{"$ne": true},
 	}, "amount_naira")
 	if err != nil {
 		return nil, err
 	}
 
-	revenueSeries, err := u.timeSeries(ctx, "escrow_agreements", funded, "platform_fee_naira")
+	revenueSeries, err := u.timeSeries(ctx, "escrow_agreements", earned, "platform_fee_naira")
 	if err != nil {
 		return nil, err
 	}

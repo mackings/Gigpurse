@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"errors"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -140,4 +141,13 @@ func (r *escrowAgreementRepository) filter(keep func(*domain.EscrowAgreement) bo
 		}
 	}
 	return out
+}
+
+func (r *escrowAgreementRepository) ListRecentCore(ctx context.Context, limit int) ([]*domain.EscrowAgreement, error) {
+	out := r.filter(func(a *domain.EscrowAgreement) bool { return a.IsCore() })
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
 }

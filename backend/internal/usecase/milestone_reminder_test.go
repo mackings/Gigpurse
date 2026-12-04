@@ -76,10 +76,11 @@ func TestReleaseNudges(t *testing.T) {
 		_ = repo.Create(ctx, m)
 		return m
 	}
-	late := mk("late", ago(49*time.Hour), domain.ProviderVault)
-	mk("early", ago(47*time.Hour), domain.ProviderVault)
-	mk("unasked", nil, domain.ProviderVault)
-	mk("old", ago(90*time.Hour), "")
+	late := mk("late", ago(49*time.Hour), domain.ProviderCore)
+	mk("early", ago(47*time.Hour), domain.ProviderCore)
+	mk("unasked", nil, domain.ProviderCore)
+	mk("old", ago(90*time.Hour), "")             // before TrustVault
+	mk("vault", ago(90*time.Hour), "trustvault") // a retired system
 	u := &milestoneUsecase{
 		paypetalDeps: paypetalDeps{userRepo: &testUserRepo{byID: map[string]*domain.User{
 			"client": {ID: "client", Email: "client@example.com"}, "talent": {ID: "talent", Email: "talent@example.com"},

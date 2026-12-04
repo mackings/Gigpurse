@@ -13,10 +13,9 @@ import { toast } from "sonner";
 import { cn, formatMoney } from "@/lib/utils";
 
 // The talent gets whatever amount is entered and the client gets the rest back.
-// TrustVault money moves once the client confirms with the code PayPetal emails
-// them. TrustCore money moves straight away, but one payment can't be split:
-// what isn't covered in full is refunded, and the client then owes the rest of
-// the talent's share.
+// The money moves straight away, but PayPetal can't split one payment: what
+// isn't covered in full is refunded, and the client then owes the rest of the
+// talent's share.
 //
 // Controlled-only (no built-in trigger) — resolving requires having actually
 // read the dispute's chat first, so the only place this opens from is the
@@ -44,11 +43,8 @@ export default function ResolveDisputeModal({ dispute, clientName, musicianName,
       (!milestoneId || m.id === milestoneId) &&
       (!m.dispute_id || m.dispute_id === dispute?.id)
   );
-  // What's actually escrowed per milestone is its agreed price minus
-  // GigPurse's commission — mirrors milestoneUsecase.Fund's own math.
-  const totalHeld = inScope.reduce((sum, m) => sum + m.amount * (1 - talentRate), 0);
-  const hasCore = inScope.some((m) => m.escrow_provider === "trustcore");
-  const hasVault = inScope.some((m) => m.escrow_provider !== "trustcore");
+  // What's actually held for the talent on each milestone.
+  const totalHeld = inScope.reduce((sum, m) => sum + (m.escrow_amount || m.amount * (1 - talentRate)), 0);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -127,20 +123,18 @@ export default function ResolveDisputeModal({ dispute, clientName, musicianName,
             {talentAmount !== "" && !isFullRefund && !isFullRelease && Number(talentAmount) >= 0 && Number(talentAmount) <= totalHeld && (
               <p className="text-xs text-muted-foreground mt-1.5">
                 Split: {musicianName || "the talent"} gets {formatMoney(Number(talentAmount))} and {clientName || "the client"}{" "}
-                gets the rest back{hasVault && <>, once {clientName || "the client"} confirms with the code emailed to them</>}.
+                gets the rest back.
               </p>
             )}
-            {hasCore && talentAmount !== "" && !isFullRefund && !isFullRelease && (
+            {talentAmount !== "" && !isFullRefund && !isFullRelease && (
               <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5">
-                PayPetal can&apos;t split a single TrustCore payment. Payments this covers in full go to{" "}
+                PayPetal can&apos;t split a single payment. Payments this covers in full go to{" "}
                 {musicianName || "the talent"}. The rest are refunded in full, and {clientName || "the client"} must then pay{" "}
                 {musicianName || "the talent"} whatever is still owed. They can&apos;t start new gigs until they do, but they might
                 not pay.
               </p>
             )}
-            {hasCore && (
-              <p className="text-xs text-muted-foreground mt-1.5">TrustCore money moves as soon as you resolve this, and can&apos;t be undone.</p>
-            )}
+            <p className="text-xs text-muted-foreground mt-1.5">The money moves as soon as you resolve this, and can&apos;t be undone.</p>
           </div>
 
           <div>

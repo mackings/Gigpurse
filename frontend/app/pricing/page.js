@@ -62,7 +62,7 @@ const FEATURE_GROUPS = [
     rows: [
       {
         name: "Secure escrow on every milestone",
-        detail: "Funds sit with our payment partner the moment a milestone is funded — never released without the client's go-ahead.",
+        detail: "Funds sit with our payment partner, PayPetal, the moment a milestone is funded — never released without the client's go-ahead.",
         client: true,
         talent: true,
       },
@@ -74,7 +74,7 @@ const FEATURE_GROUPS = [
       },
       {
         name: "Bank payouts",
-        detail: "Once a milestone is released, GigPurse sends your payout to your linked bank account.",
+        detail: "Once a milestone is released, PayPetal sends your share straight to your linked bank account.",
         client: false,
         talent: true,
       },
@@ -162,7 +162,8 @@ export default async function PricingPage() {
                 service fee, added on top of what you agree with talent
               </p>
               <p className="text-xs text-muted-foreground mt-2">
-                For example, a {formatMoney(exampleAgreedPrice)} milestone costs {formatMoney(clientTotal)} in total.
+                For example, a {formatMoney(exampleAgreedPrice)} milestone costs {formatMoney(clientTotal)}, plus PayPetal&apos;s processing
+                fee, which is shown at checkout before you pay.
               </p>
             </div>
 
@@ -264,7 +265,9 @@ export default async function PricingPage() {
             <div className="rounded-xl bg-muted/40 p-4">
               <p className="text-xs text-muted-foreground">Client pays</p>
               <p className="text-xl font-bold text-foreground tabular-nums mt-1">{formatMoney(clientTotal)}</p>
-              <p className="text-xs text-muted-foreground mt-1">agreed price + {Math.round(clientRate * 100)}% fee</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                agreed price + {Math.round(clientRate * 100)}% fee, plus PayPetal&apos;s processing fee at checkout
+              </p>
             </div>
             <div className="rounded-xl bg-muted/40 p-4">
               <p className="text-xs text-muted-foreground">Talent receives</p>
@@ -286,7 +289,7 @@ export default async function PricingPage() {
               {
                 icon: Wallet,
                 title: "Client funds a milestone",
-                body: "Money moves into secure escrow, held by GigPurse's payment partner — not released to talent yet.",
+                body: "Money moves into secure escrow, held by our payment partner PayPetal — not released to talent yet.",
               },
               {
                 icon: CheckCircle2,
@@ -296,7 +299,7 @@ export default async function PricingPage() {
               {
                 icon: HandCoins,
                 title: "Client releases payment",
-                body: "Once the client confirms with a code sent to their email, GigPurse sends the talent's share to their bank account.",
+                body: "Once the client confirms with a code GigPurse emails them, PayPetal sends the talent's share straight to their bank account.",
               },
             ].map((step) => (
               <div key={step.title} className="flex items-start gap-3">
@@ -320,6 +323,7 @@ export default async function PricingPage() {
             <li>No fee to post a job or apply to one</li>
             <li>No fee to build or browse a portfolio</li>
             <li>Nothing charged until a milestone is actually funded</li>
+            <li>PayPetal&apos;s processing fee is shown at checkout, before the client pays</li>
           </ul>
         </div>
 

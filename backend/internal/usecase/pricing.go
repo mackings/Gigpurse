@@ -5,9 +5,10 @@ package usecase
 // talent's agreed price is what they'd take home with zero fees; GigPurse
 // takes a cut from both sides on release.
 //
-// The client pays everything into TrustVault in one go. On release it all
-// lands in GigPurse's own PayPetal wallet; the talent's share is paid out of
-// that and GigPurse keeps the rest:
+// The client pays into a PayPetal TrustCore escrow: the talent's take-home is
+// the escrowed amount, released straight to their bank, and GigPurse's cut is
+// the merchant charge on top. PayPetal adds its own fee at checkout when the
+// account passes fees to customers; otherwise it takes it out of the escrow.
 //
 //	agreed price P, talent commission 10%, client service fee 5%
 //	  → client pays           = 1.05 * P

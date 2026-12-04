@@ -73,19 +73,6 @@ func movingStatus(intent string) string {
 	return "releasing"
 }
 
-// providerFor keeps a milestone on the product its checkout was started on,
-// whatever the setting says now. Otherwise changing the setting could leave a
-// client with two live checkouts for one milestone.
-func (u *milestoneUsecase) providerFor(m *domain.Milestone) string {
-	if m.EscrowProvider != "" {
-		return m.EscrowProvider
-	}
-	if u.coreContracts[m.ContractID] {
-		return domain.ProviderCore
-	}
-	return u.provider
-}
-
 // saveCore applies change to the stored agreement, starting again if someone
 // else saved it meanwhile. change returns false to leave it alone. Reports
 // whether this call saved it.
@@ -295,7 +282,7 @@ func (u *milestoneUsecase) finalizeCore(ctx context.Context, a *domain.EscrowAgr
 	}); err != nil {
 		return nil, fmt.Errorf("failed to record the payment: %w", err)
 	}
-	m, intent, err := u.placePayment(ctx, a, m)
+	m, intent, err := u.placePayment(ctx, a, m, toKobo(a.AmountNaira-fee))
 	if err != nil {
 		return nil, err
 	}
@@ -340,13 +327,13 @@ func (u *milestoneUsecase) finalizeCore(ctx context.Context, a *domain.EscrowAgr
 //   - a dispute settlement goes straight to the talent;
 //   - money for a milestone that was cancelled, or is already paid for by
 //     another payment, goes back to the client.
-func (u *milestoneUsecase) placePayment(ctx context.Context, a *domain.EscrowAgreement, m *domain.Milestone) (*domain.Milestone, string, error) {
+func (u *milestoneUsecase) placePayment(ctx context.Context, a *domain.EscrowAgreement, m *domain.Milestone, escrowed float64) (*domain.Milestone, string, error) {
 	for range 5 {
 		ours := m.EscrowReference == a.ReferenceID
 		switch {
 		case m.Status == "accepted":
 			next, intent := *m, ""
-			next.EscrowReference, next.EscrowProvider, next.Status = a.ReferenceID, domain.ProviderCore, "funded"
+			next.EscrowReference, next.EscrowProvider, next.Status, next.EscrowAmount = a.ReferenceID, domain.ProviderCore, "funded", escrowed
 			if m.DisputeID != "" {
 				next.Status, intent = "releasing", domain.IntentRelease
 			}
@@ -839,4 +826,30 @@ func (u *milestoneUsecase) noteCore(ctx context.Context, reference, msg string) 
 		a.MoveError = msg
 		return changed
 	})
+}
+
+// retryGaps is the wait after each failure in a row; the last one repeats
+// for as long as it takes.
+var retryGaps = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 3 * time.Hour}
+
+func retryGap(failures int) time.Duration {
+	if failures < 1 {
+		failures = 1
+	}
+	if failures > len(retryGaps) {
+		failures = len(retryGaps)
+	}
+	return retryGaps[failures-1]
+}
+
+func ready(at *time.Time) bool { return at == nil || !time.Now().Before(*at) }
+
+func inFlight(status string) bool { return status == "PENDING" || status == "PROCESSING" }
+
+func apiMessage(err error) string {
+	var apiErr *paypetal.APIError
+	if errors.As(err, &apiErr) && apiErr.Message != "" {
+		return apiErr.Message
+	}
+	return err.Error()
 }

@@ -21,7 +21,7 @@ import { Lock, CheckCircle2, Check, X, RefreshCw, Clock, Flag, Loader2, Undo2, B
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/utils";
 import { openPaymentPopup } from "@/lib/payment-popup";
-import ReleaseCodeDialog, { codeSender } from "@/components/milestones/ReleaseCodeDialog";
+import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
 import MilestoneCounterModal from "@/components/milestones/MilestoneCounterModal";
 
 // GigPurse's fee isn't part of the milestone amount shown: the client pays a
@@ -42,7 +42,6 @@ const STATUS_ICON = {
   released: CheckCircle2,
   rejected: X,
   cancelled: Ban,
-  settling: ShieldAlert,
   releasing: Clock,
   refunding: Clock,
   refunded: Undo2,
@@ -56,7 +55,6 @@ const STATUS_COLOR = {
   released: "bg-emerald-500",
   rejected: "bg-rose-500",
   cancelled: "bg-muted-foreground",
-  settling: "bg-amber-500",
   releasing: "bg-sky-500",
   refunding: "bg-sky-500",
   refunded: "bg-violet-500",
@@ -133,14 +131,12 @@ export default function MilestoneList({
         const StatusIcon = STATUS_ICON[m.status] || Flag;
         const cardPending = pendingKey?.startsWith(`${m.id}:`);
         const isPending = (action) => pendingKey === `${m.id}:${action}`;
-        // TrustCore pays the talent's bank itself; TrustVault money comes to
-        // GigPurse first. Either way the client confirms with an emailed code.
-        const isCore = m.escrow_provider === "trustcore";
         const sendCode = () => apiPost("/milestones/release/code", { contract_id: m.contract_id, milestone_id: m.id });
         // A settlement a moderator ordered has no fee. (A disputed milestone
         // also has a dispute_id, but its own fee still applies.)
         const isSettlement = !!m.dispute_id && m.title === "Dispute settlement";
-        const talentShare = isSettlement ? m.amount : m.amount * (1 - talentRate);
+        // Once it's paid, escrow_amount is exactly what's held for the talent.
+        const talentShare = m.escrow_amount || (isSettlement ? m.amount : m.amount * (1 - talentRate));
         return (
           <div
             key={m.id}
@@ -159,11 +155,11 @@ export default function MilestoneList({
                   {m.status === "proposed" && (isProposer ? " · awaiting their response" : " · they proposed this")}
                   {m.status === "accepted" && m.dispute_id &&
                     (role === "client"
-                      ? ` · you'll pay ${formatMoney(m.amount)}, no platform fee — this is a moderator-ordered settlement — not active until funded`
+                      ? ` · you'll pay ${formatMoney(m.amount)}, no platform fee (plus PayPetal's processing fee at checkout) — this is a moderator-ordered settlement`
                       : ` · you'll receive the full ${formatMoney(m.amount)}, no platform fee — pending funding`)}
                   {m.status === "accepted" && !m.dispute_id &&
                     (role === "client"
-                      ? ` · you'll pay ${formatMoney(m.amount * (1 + clientRate))} (includes ${Math.round(clientRate * 100)}% platform fee) — not active until funded`
+                      ? ` · you'll pay ${formatMoney(m.amount * (1 + clientRate))} (includes ${Math.round(clientRate * 100)}% platform fee), plus PayPetal's processing fee shown at checkout — not active until funded`
                       : ` · you'll receive ${formatMoney(m.amount * (1 - talentRate))} after ${Math.round(talentRate * 100)}% platform fee — pending funding`)}
                 </p>
               </div>
@@ -225,40 +221,15 @@ export default function MilestoneList({
               {role === "client" && m.status === "funded" && (
                 <ReleaseCodeDialog
                   title="Release this payment?"
-                  description={`${formatMoney(talentShare)} goes to the talent${isCore ? "'s bank account" : ""} for '${m.title}'. ${codeSender(
-                    m.escrow_provider
-                  )} emails you a code to confirm it.${isCore ? " This can't be undone." : ""}`}
+                  description={`${formatMoney(talentShare)} goes straight to the talent's bank account for '${m.title}'. GigPurse emails you a code to confirm it. This can't be undone.`}
                   confirmLabel="Release payment"
-                  successMessage={
-                    isCore
-                      ? "Payment released. It's on its way to the talent's bank."
-                      : "Payment released. GigPurse will send it to the talent's bank."
-                  }
-                  provider={m.escrow_provider}
+                  successMessage="Payment released. It's on its way to the talent's bank."
                   onSendCode={sendCode}
                   onConfirm={(code) => onRelease(m, code)}
                   trigger={
                     <Button size="sm" disabled={cardPending} className="gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Release payment
-                    </Button>
-                  }
-                />
-              )}
-              {role === "client" && m.status === "settling" && (
-                <ReleaseCodeDialog
-                  title="Confirm the dispute ruling"
-                  description={`A moderator awarded ${formatMoney(m.settlement_talent || 0)} of '${m.title}' to the talent${
-                    (m.settlement_talent || 0) < talentShare ? "; the rest comes back to you" : ""
-                  }. PayPetal emails you a code to confirm it. You can't start new gigs until you do.`}
-                  confirmLabel="Confirm ruling"
-                  successMessage="Ruling confirmed. GigPurse will send the money by bank transfer."
-                  onSendCode={sendCode}
-                  onConfirm={(code) => onRelease(m, code)}
-                  trigger={
-                    <Button size="sm" disabled={cardPending} className="gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                      Confirm ruling
                     </Button>
                   }
                 />
@@ -271,11 +242,6 @@ export default function MilestoneList({
               {m.status === "refunding" && (
                 <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
                   Refund on its way to {role === "client" ? "your" : "the client's"} bank
-                </span>
-              )}
-              {role === "musician" && m.status === "settling" && (
-                <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                  {formatMoney(m.settlement_talent || 0)} awarded, waiting for the client to confirm
                 </span>
               )}
               {role === "musician" && m.status === "funded" && !m.dispute_id && (

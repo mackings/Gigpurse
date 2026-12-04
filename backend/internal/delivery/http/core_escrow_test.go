@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -14,20 +13,47 @@ import (
 
 	"gigpurse/internal/domain"
 	"gigpurse/internal/paypetal"
-	"gigpurse/internal/usecase"
 )
 
-const coreCode = "246810"
+const coreCode = testEscrowCode
 
 var errTimeout = errors.New("paypetal: request failed: timeout")
 
-// newCoreFixture is a client and talent whose new payments use TrustCore.
+// newCoreFixture is a client and a talent with a contract between them.
 func newCoreFixture(t *testing.T) *escrowFixture {
 	t.Helper()
-	original := usecase.NewEscrowCode
-	usecase.NewEscrowCode = func() (string, error) { return coreCode, nil }
-	t.Cleanup(func() { usecase.NewEscrowCode = original })
-	return newEscrowFixtureOn(t, newTestAppOn("", domain.ProviderCore))
+	return newEscrowFixture(t)
+}
+
+func (f *escrowFixture) body(id string, extra ...any) map[string]any {
+	b := map[string]any{"contract_id": f.contractID, "milestone_id": id}
+	for i := 0; i+1 < len(extra); i += 2 {
+		b[extra[i].(string)] = extra[i+1]
+	}
+	return b
+}
+
+func (f *escrowFixture) sendCode(id string) {
+	f.post("/milestones/release/code", f.clientTok, f.body(id), http.StatusOK, nil)
+}
+
+func (f *escrowFixture) wallet(tok string) (w domain.WalletSummary) {
+	f.get("/wallet", tok, http.StatusOK, &w)
+	return
+}
+
+func (f *escrowFixture) customerOf(userID string) string {
+	u, _ := f.app.userRepo.GetByID(context.Background(), userID)
+	return u.PayPetalCustomerID
+}
+
+// retryGapFor mirrors the engine's schedule: 1m, 5m, 15m, 30m, 1h, then 3h.
+func retryGapFor(failures int) time.Duration {
+	gaps := []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 3 * time.Hour}
+	if failures > len(gaps) {
+		failures = len(gaps)
+	}
+	return gaps[failures-1]
 }
 
 func (f *escrowFixture) webhook(reference string) {
@@ -194,10 +220,12 @@ func TestCore_EveryStep(t *testing.T) {
 	if w := f.wallet(f.clientTok); w.TotalSpent != 525 {
 		t.Fatalf("expected the client to have spent 525, got %v", w.TotalSpent)
 	}
-	if len(f.payouts("due")) != 0 {
-		t.Fatal("TrustCore pays the talent itself, so there must be no payout as well")
-	}
 	f.post("/contracts/complete", f.clientTok, map[string]any{"contract_id": f.contractID}, http.StatusOK, nil)
+	holdings = nil
+	f.get("/wallet/escrow", f.clientTok, http.StatusOK, &holdings)
+	if len(holdings) != 0 {
+		t.Fatalf("money that's arrived isn't in escrow any more, got %+v", holdings)
+	}
 }
 
 func TestCore_UnsuccessfulPayments(t *testing.T) {
@@ -579,43 +607,6 @@ func TestCore_PaymentAfterCancellingIsRefunded(t *testing.T) {
 	}
 }
 
-// Changing the setting mustn't give a client two live checkouts for one
-// milestone, so each stays on the product its checkout started on.
-func TestCore_ChangingProductKeepsStartedPayments(t *testing.T) {
-	for _, from := range []string{domain.ProviderVault, domain.ProviderCore} {
-		to := domain.ProviderCore
-		if from == to {
-			to = domain.ProviderVault
-		}
-		f := newEscrowFixtureOn(t, newTestAppOn("", from))
-		started, fresh := f.acceptedMilestone(500), f.acceptedMilestone(500)
-		ref := f.startFunding(started)
-
-		// The same data, restarted with the other setting.
-		f.app = newTestAppSharing(f.app.store, "", to)
-		server := httptest.NewServer(f.app.mux)
-		t.Cleanup(server.Close)
-		f.baseURL = server.URL
-
-		if again := f.startFunding(started); again != ref {
-			t.Fatalf("%s→%s: a started payment moved from %q to %q", from, to, ref, again)
-		}
-		if from == domain.ProviderVault {
-			f.app.paypetal.SimulateVaultPaid(ref)
-		} else {
-			f.app.paypetal.PayCore(ref)
-		}
-		f.webhook(ref)
-		if m := f.milestone(started); m.Status != "funded" || m.EscrowProvider != from {
-			t.Fatalf("%s→%s: expected it funded where it started, got %q/%q", from, to, m.Status, m.EscrowProvider)
-		}
-		f.startFunding(fresh)
-		if m := f.milestone(fresh); m.EscrowProvider != to {
-			t.Fatalf("%s→%s: a new payment should use %s, got %q", from, to, to, m.EscrowProvider)
-		}
-	}
-}
-
 func TestCore_RecoversFromCrashes(t *testing.T) {
 	ctx := context.Background()
 	f := newCoreFixture(t)
@@ -807,36 +798,10 @@ func TestCore_AskingForReleaseCannotUndoOne(t *testing.T) {
 	stale := &staleMilestones{MilestoneRepository: store.milestoneRepo}
 	store.milestoneRepo = stale
 	stale.meanwhile = func() { _, _ = stale.MilestoneRepository.CompareAndSwapStatus(ctx, id, "funded", "releasing") }
-	if err := newTestAppSharing(store, "", domain.ProviderCore).milestones.RequestRelease(ctx, f.contractID, id, f.musicianID); err == nil {
+	if err := newTestAppSharing(store).milestones.RequestRelease(ctx, f.contractID, id, f.musicianID); err == nil {
 		t.Fatal("expected it refused, because the release had just started")
 	}
 	f.status(id, "releasing")
-}
-
-// TrustCore can be tried on chosen contracts, with everyone else unaffected.
-func TestCore_OnlyOnChosenContracts(t *testing.T) {
-	f := newEscrowFixtureOn(t, newTestAppOn("", domain.ProviderVault))
-	use := func(contracts ...string) {
-		f.app = newTestAppSharing(f.app.store, "", domain.ProviderVault, contracts...)
-		server := httptest.NewServer(f.app.mux)
-		t.Cleanup(server.Close)
-		f.baseURL = server.URL
-	}
-	for _, tc := range []struct {
-		contracts []string
-		want      string
-	}{
-		{[]string{""}, domain.ProviderVault}, // the setting left empty
-		{[]string{"another-contract"}, domain.ProviderVault},
-		{[]string{"another-contract", " " + f.contractID + " "}, domain.ProviderCore},
-	} {
-		use(tc.contracts...)
-		id := f.acceptedMilestone(200)
-		f.startFunding(id)
-		if got := f.milestone(id).EscrowProvider; got != tc.want {
-			t.Fatalf("%q: expected %s, got %s", tc.contracts, tc.want, got)
-		}
-	}
 }
 
 // With feePayer MERCHANT PayPetal takes its fee out of the escrowed amount
@@ -892,3 +857,88 @@ func TestCore_PayPetalsFeeFromTheEscrow(t *testing.T) {
 }
 
 func toKobo(n float64) float64 { return float64(int64(n*100+0.5)) / 100 }
+
+// Completing a contract moves no money, so it's blocked while any is held or
+// on its way.
+func TestCompleteContract_BlockedWhileMoneyHeld(t *testing.T) {
+	f := newCoreFixture(t)
+	pp := f.app.paypetal
+	complete := map[string]any{"contract_id": f.contractID}
+	f.acceptedMilestone(300) // agreed but unpaid: doesn't block
+	id, ref := f.coreFunded(500)
+	f.post("/contracts/complete", f.clientTok, complete, http.StatusConflict, nil)
+
+	var d domain.Dispute
+	f.post("/disputes", f.musicianTok, map[string]any{"contract_id": f.contractID, "reason": "x"}, http.StatusCreated, &d)
+	f.post("/contracts/complete", f.clientTok, complete, http.StatusConflict, nil) // disputed
+	f.post("/disputes/join", f.admTok, map[string]any{"dispute_id": d.ID}, http.StatusOK, nil)
+	f.post("/admin/disputes/resolve", f.admTok, map[string]any{"dispute_id": d.ID, "resolution": "x", "talent_amount": 450}, http.StatusOK, nil)
+	f.status(id, "releasing")
+	f.post("/contracts/complete", f.clientTok, complete, http.StatusConflict, nil) // on its way
+	pp.SettleTransfer(ref, "COMPLETED")
+	f.webhook(ref)
+	f.status(id, "released")
+	f.post("/contracts/complete", f.clientTok, complete, http.StatusOK, nil)
+}
+
+// Payments from the retired systems (TrustVault, and TrustCore before it had a
+// provider) are history: nothing can be paid, released or refunded through
+// them, and they aren't shown as money held.
+func TestCore_RetiredPaymentsAreInert(t *testing.T) {
+	for _, provider := range []string{"trustvault", ""} {
+		f := newCoreFixture(t)
+		id, ref := f.coreFunded(500)
+		// Codes asked for while it was still a TrustCore payment.
+		f.sendCode(id)
+		f.post("/wallet/escrow/code", f.clientTok, map[string]any{"reference_id": ref}, http.StatusOK, nil)
+		a := f.agreement(ref)
+		a.Provider = provider
+		if ok, err := f.app.escrowRepo.UpdateIfUnchanged(context.Background(), a); err != nil || !ok {
+			t.Fatal("setup failed", err)
+		}
+		f.post("/milestones/release/code", f.clientTok, f.body(id), http.StatusBadRequest, nil)
+		f.post("/milestones/release", f.clientTok, f.body(id, "code", coreCode), http.StatusBadRequest, nil)
+		f.post("/wallet/escrow/code", f.clientTok, map[string]any{"reference_id": ref}, http.StatusBadRequest, nil)
+		f.post("/wallet/escrow/refund", f.clientTok, map[string]any{"reference_id": ref, "code": coreCode}, http.StatusBadRequest, nil)
+		f.finalize(ref, http.StatusBadRequest)
+		f.webhook(ref)
+		f.reconcile()
+		var holdings []domain.EscrowHolding
+		f.get("/wallet/escrow", f.clientTok, http.StatusOK, &holdings)
+		if len(holdings) != 0 || f.app.paypetal.Completes+f.app.paypetal.Refunds != 0 {
+			t.Fatalf("%q: expected nothing to happen, got %+v", provider, holdings)
+		}
+	}
+}
+
+// Admins see each payment's split and where it is.
+func TestCore_AdminPaymentsList(t *testing.T) {
+	f := newCoreFixture(t)
+	id, ref := f.coreFunded(500)
+	unpaid := f.startFunding(f.acceptedMilestone(200))
+	_, refunded := f.coreFunded(300)
+	f.post("/wallet/escrow/code", f.clientTok, map[string]any{"reference_id": refunded}, http.StatusOK, nil)
+	f.post("/wallet/escrow/refund", f.clientTok, map[string]any{"reference_id": refunded, "code": coreCode}, http.StatusOK, nil)
+	f.app.paypetal.SettleRefund(refunded, "COMPLETED")
+	f.webhook(refunded)
+	f.releaseCore(id)
+	var list []domain.EscrowPayment
+	f.get("/admin/escrow/payments", f.clientTok, http.StatusForbidden, nil)
+	f.get("/admin/escrow/payments", f.admTok, http.StatusOK, &list)
+	stages := map[string]domain.EscrowPayment{}
+	for _, p := range list {
+		stages[p.ReferenceID] = p
+	}
+	if p := stages[ref]; p.Stage != "releasing" || p.ClientPaid != 525 || p.TalentAmount != 450 || p.GigPurseFee != 75 || p.Title != "Set" || p.ClientName == "" || p.TalentName == "" {
+		t.Fatalf("unexpected entry: %+v", p)
+	}
+	if p := stages[unpaid]; p.Stage != "awaiting_payment" || p.ClientPaid != 210 {
+		t.Fatalf("unexpected entry: %+v", p)
+	}
+	if p := stages[refunded]; p.Stage != "refunded" {
+		t.Fatalf("expected the refund shown as refunded, got %+v", p)
+	}
+	if m := f.milestone(id); m.EscrowAmount != 450 {
+		t.Fatalf("expected the milestone to show 450 held for the talent, got %v", m.EscrowAmount)
+	}
+}

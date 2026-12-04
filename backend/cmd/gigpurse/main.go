@@ -9,7 +9,6 @@ import (
 	"time"
 
 	delivery "gigpurse/internal/delivery/http"
-	"gigpurse/internal/domain"
 	"gigpurse/internal/paypetal"
 	"gigpurse/internal/repository/mongodb"
 	"gigpurse/internal/usecase"
@@ -82,7 +81,6 @@ func main() {
 	walletRepo := mongodb.NewWalletRepository(db)
 	milestoneRepo := mongodb.NewMilestoneRepository(db)
 	escrowAgreementRepo := mongodb.NewEscrowAgreementRepository(db)
-	payoutRepo := mongodb.NewPayoutRepository(db)
 
 	// PayPetal — sandbox vs production is a config change, not a code
 	// change. PAYPETAL_BASE_URL defaults to sandbox so a missing env var
@@ -112,34 +110,20 @@ func main() {
 	notifUsecase := usecase.NewNotificationUsecase(notifRepo)
 	dashboardUsecase := usecase.NewDashboardUsecase(jobUsecase, contractUsecase, reviewUsecase)
 	adminUsecase := usecase.NewAdminUsecase(db, userRepo, jobRepo, contractRepo, milestoneRepo, escrowAgreementRepo, jobUsecase, frontendBaseURL)
-	// Which PayPetal escrow new payments use. Payments already started finish
-	// on whichever they started on, so this is safe to change at any time.
-	escrowProvider := domain.ProviderVault
-	switch v := strings.ToLower(strings.TrimSpace(os.Getenv("PAYPETAL_ESCROW"))); v {
-	case "", domain.ProviderVault:
-	case domain.ProviderCore:
-		escrowProvider = domain.ProviderCore
-	default:
-		log.Fatalf("PAYPETAL_ESCROW must be %q or %q, not %q", domain.ProviderVault, domain.ProviderCore, v)
+	// Every payment is client-funded PayPetal TrustCore. These settings
+	// belonged to the TrustVault and payout-wallet setup it replaced.
+	for _, retired := range []string{"PAYPETAL_ESCROW", "PAYPETAL_TRUSTCORE_CONTRACTS", "PAYPETAL_PAYOUT_SUBWALLET"} {
+		if os.Getenv(retired) != "" {
+			log.Printf("%s is set but no longer used — every payment is PayPetal TrustCore.", retired)
+		}
 	}
-	// Comma-separated contract IDs whose new payments use TrustCore whatever
-	// PAYPETAL_ESCROW says, to try it on them alone.
-	coreContracts := strings.Split(os.Getenv("PAYPETAL_TRUSTCORE_CONTRACTS"), ",")
-	log.Printf("New payments use PayPetal %s (contracts always on trustcore: %q).", escrowProvider, coreContracts)
-	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalClient, userRepo, escrowAgreementRepo, frontendBaseURL, payoutRepo, mongodb.NewEscrowCodeRepository(db), escrowProvider, coreContracts...)
-	// Automatic payouts come from this PayPetal sub-wallet (created on first
-	// use). Unset, every payout is left for an admin to pay by hand.
-	payoutSubWallet := os.Getenv("PAYPETAL_PAYOUT_SUBWALLET")
-	if payoutSubWallet == "" {
-		log.Println("PAYPETAL_PAYOUT_SUBWALLET not set — payouts must be sent by hand from Admin → Payouts.")
-	}
-	payoutUsecase := usecase.NewPayoutUsecase(payoutRepo, escrowAgreementRepo, walletRepo, userRepo, notifRepo, paypetalClient, payoutSubWallet, frontendBaseURL)
+	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalClient, userRepo, escrowAgreementRepo, frontendBaseURL, mongodb.NewEscrowCodeRepository(db))
 	walletUsecase := usecase.NewWalletUsecase(walletRepo, userRepo, escrowAgreementRepo, jobRepo, milestoneRepo, jobUsecase, milestoneUsecase)
 	disputeUsecase := usecase.NewDisputeUsecase(disputeRepo, contractRepo, notifRepo, chatRepo, userRepo, jobRepo, walletRepo, milestoneUsecase, paypetalClient, escrowAgreementRepo)
 	payoutAccountUsecase := usecase.NewPayoutAccountUsecase(paypetalClient, userRepo, contractRepo, milestoneRepo, notifRepo)
 	milestoneUsecase.StartReminderScanner(context.Background(), time.Minute, 5*time.Minute, 24*time.Hour)
 	milestoneUsecase.StartReleaseNudgeScanner(context.Background(), 5*time.Minute)
-	usecase.StartEscrowReconciler(context.Background(), escrowAgreementRepo, milestoneUsecase, payoutUsecase, 30*time.Second)
+	usecase.StartEscrowReconciler(context.Background(), escrowAgreementRepo, milestoneUsecase, 30*time.Second)
 	chatUsecase.StartUnreadEmailScanner(context.Background(), 15*time.Minute, 24*time.Hour)
 
 	uploadDir := os.Getenv("MEDIA_UPLOAD_DIR")
@@ -164,9 +148,8 @@ func main() {
 	pushHandler := delivery.NewPushHandler(pushSubRepo, vapidPublicKey)
 	linkPreviewHandler := delivery.NewLinkPreviewHandler()
 	pricingHandler := delivery.NewPricingHandler()
-	payoutHandler := delivery.NewPayoutHandler(payoutUsecase)
 	payoutAccountHandler := delivery.NewPayoutAccountHandler(payoutAccountUsecase)
-	paypetalWebhookHandler := delivery.NewPayPetalWebhookHandler(paypetalSecretKey, escrowAgreementRepo, milestoneUsecase, payoutUsecase)
+	paypetalWebhookHandler := delivery.NewPayPetalWebhookHandler(paypetalSecretKey, escrowAgreementRepo, milestoneUsecase)
 
 	// 5. Register HTTP Routes
 	mux := http.NewServeMux()
@@ -194,7 +177,6 @@ func main() {
 	linkPreviewHandler.RegisterRoutes(mux)
 	pricingHandler.RegisterRoutes(mux)
 	payoutAccountHandler.RegisterRoutes(mux)
-	payoutHandler.RegisterRoutes(mux)
 	// Deliberately outside JWTMiddleware — PayPetal isn't a logged-in
 	// GigPurse user. See PayPetalWebhookHandler for why the payload itself
 	// is never trusted for a money decision.

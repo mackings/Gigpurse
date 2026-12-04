@@ -13,7 +13,7 @@ import (
 // to stay open. It re-checks every locally-PENDING payment against PayPetal,
 // settles releases whose outcome wasn't known at the time, and moves
 // TrustCore releases and refunds, and automatic payouts, on.
-func StartEscrowReconciler(ctx context.Context, escrowRepo domain.EscrowAgreementRepository, milestoneUC domain.MilestoneUsecase, payoutUC domain.PayoutUsecase, checkInterval time.Duration) {
+func StartEscrowReconciler(ctx context.Context, escrowRepo domain.EscrowAgreementRepository, milestoneUC domain.MilestoneUsecase, checkInterval time.Duration) {
 	ticker := time.NewTicker(checkInterval)
 	go func() {
 		defer ticker.Stop()
@@ -23,9 +23,7 @@ func StartEscrowReconciler(ctx context.Context, escrowRepo domain.EscrowAgreemen
 				return
 			case <-ticker.C:
 				reconcilePendingEscrow(ctx, escrowRepo, milestoneUC)
-				milestoneUC.ReconcileVault(ctx)
 				milestoneUC.ReconcileCore(ctx)
-				payoutUC.ProcessAuto(ctx)
 			}
 		}
 	}()
@@ -38,7 +36,7 @@ func reconcilePendingEscrow(ctx context.Context, escrowRepo domain.EscrowAgreeme
 	}
 	for _, a := range pending {
 		// An error just means it isn't paid yet.
-		if a.IsVault() || (a.IsCore() && unpaidPolls.due(a.ReferenceID, a.CreatedAt)) {
+		if a.IsCore() && unpaidPolls.due(a.ReferenceID, a.CreatedAt) {
 			_, _ = milestoneUC.FinalizeFund(ctx, a.ReferenceID)
 		}
 	}

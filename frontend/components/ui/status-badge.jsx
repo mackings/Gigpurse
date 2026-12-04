@@ -21,7 +21,6 @@ const STATUS_STYLES = {
   refunded: "bg-status-accent/10 text-status-accent",
   rejected: "bg-status-critical/10 text-status-critical",
   cancelled: "bg-status-critical/10 text-status-critical",
-  settling: "bg-status-warning/10 text-status-warning",
   releasing: "bg-status-info/10 text-status-info",
   refunding: "bg-status-info/10 text-status-info",
   disputed: "bg-status-critical/10 text-status-critical",

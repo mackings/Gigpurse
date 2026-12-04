@@ -79,7 +79,7 @@ func (f *escrowFixture) startFunding(milestoneID string) string {
 func (f *escrowFixture) fundedMilestone(amount float64) (id, reference string) {
 	id = f.acceptedMilestone(amount)
 	reference = f.startFunding(id)
-	f.app.paypetal.SimulateVaultPaid(reference)
+	f.app.paypetal.PayCore(reference)
 	f.post("/milestones/fund/finalize", f.clientTok, map[string]any{"reference": reference}, http.StatusOK, nil)
 	return id, reference
 }
@@ -141,7 +141,7 @@ func TestResolveDispute_LeavesOtherDisputesMoneyAlone(t *testing.T) {
 	f.post("/disputes/join", f.admTok, map[string]any{"dispute_id": wide.ID}, http.StatusOK, nil)
 	f.post("/admin/disputes/resolve", f.admTok, map[string]any{"dispute_id": wide.ID, "resolution": "Refund", "talent_amount": 0}, http.StatusOK, nil)
 
-	if m := f.milestone(second); m.Status != "settling" {
+	if m := f.milestone(second); m.Status != "refunding" {
 		t.Fatalf("expected the second milestone ruled on, got %q", m.Status)
 	}
 	if m := f.milestone(first); m.Status != "disputed" {
@@ -161,13 +161,14 @@ func TestFund_ReopeningUnpaidCheckoutKeepsOneRecord(t *testing.T) {
 	}
 }
 
-// References are letters and digits only: live payments made against
-// "ms:<id>" references were never matched by PayPetal.
+// References are "tc" plus the milestone ID, letters and digits only, and
+// short enough for PayPetal's checkout (which adds "MCH-", max 35).
 func TestFund_ReferenceIsAlphanumeric(t *testing.T) {
 	f := newEscrowFixture(t)
 	id := f.acceptedMilestone(500)
-	if ref := f.startFunding(id); ref != "ms"+id {
-		t.Fatalf("expected ms%s, got %q", id, ref)
+	want := "tc" + strings.ReplaceAll(id, "_", "")
+	if ref := f.startFunding(id); ref != want || len("MCH-"+ref) > 35 {
+		t.Fatalf("expected %s, got %q", want, ref)
 	}
 }
 
@@ -180,14 +181,14 @@ func TestFund_RecreatesUnknownCustomer(t *testing.T) {
 	f.app.paypetal.ForgetCustomers()
 	f.startFunding(f.acceptedMilestone(500))
 	after, _ := f.app.userRepo.GetByID(context.Background(), f.clientID)
-	if before.PayPetalCustomerID == "" || after.PayPetalCustomerID == before.PayPetalCustomerID || f.app.paypetal.LastVault.CustomerID != after.PayPetalCustomerID {
+	if before.PayPetalCustomerID == "" || after.PayPetalCustomerID == before.PayPetalCustomerID || f.app.paypetal.LastCore.PayerID != after.PayPetalCustomerID {
 		t.Fatalf("expected a new customer, had %q now %q", before.PayPetalCustomerID, after.PayPetalCustomerID)
 	}
 }
 
-// Payouts are made by hand to the account on file, so one PayPetal can't
-// resolve has to stop a payment before money goes in — without throwing the
-// details away, since the lookup may be at fault.
+// PayPetal pays out to the account on file, so one it can't resolve has to
+// stop a payment before money goes in — without throwing the details away,
+// since the lookup may be at fault.
 func TestFund_BlocksOnDeadBankAccount(t *testing.T) {
 	f := newEscrowFixture(t)
 	id := f.acceptedMilestone(500)

@@ -438,12 +438,10 @@ const settlementEpsilon = 0.01
 // the client gets the rest back. Scope is dispute.MilestoneID (one milestone)
 // if set, else every milestone this dispute locked.
 //
-// TrustVault money doesn't move until the client confirms with the code
-// PayPetal emails them (see MilestoneUsecase.BeginVaultSettlement). TrustCore
-// money moves straight away, but each payment can only go one way: milestones
-// the award covers in full go to the talent, and the rest are refunded. If
-// that leaves part of the award unpaid, the client owes it as a settlement
-// (see MilestoneUsecase.CreateSettlement).
+// The money moves straight away, but PayPetal can't split one payment:
+// milestones the award covers in full go to the talent, and the rest are
+// refunded. If that leaves part of the award unpaid, the client owes it as a
+// settlement (see MilestoneUsecase.CreateSettlement).
 func (u *disputeUsecase) ResolveDispute(ctx context.Context, resolverID, disputeID, resolution string, talentAmountNaira float64) (*domain.Dispute, error) {
 	if disputeID == "" || resolution == "" {
 		return nil, errors.New("dispute_id and resolution are required")
@@ -462,7 +460,6 @@ func (u *disputeUsecase) ResolveDispute(ctx context.Context, resolverID, dispute
 	}
 	var inScope []*domain.Milestone
 	held := map[string]float64{} // milestone ID -> the talent's full share
-	core := map[string]bool{}    // milestone ID -> it's in TrustCore
 	var totalHeld float64
 	for _, m := range allMilestones {
 		// OpenDispute/EndContract/CancelMilestone all mark a milestone
@@ -480,10 +477,9 @@ func (u *disputeUsecase) ResolveDispute(ctx context.Context, resolverID, dispute
 			continue
 		}
 		agreement, err := u.escrowRepo.GetByReference(ctx, m.EscrowReference)
-		if err != nil || !(agreement.IsVault() || agreement.IsCore()) {
+		if err != nil || !agreement.IsCore() {
 			continue
 		}
-		core[m.ID] = agreement.IsCore()
 		// The bound is the talent's take-home, not milestone.Amount — the
 		// agreed price also includes GigPurse's commission.
 		inScope = append(inScope, m)
@@ -499,16 +495,10 @@ func (u *disputeUsecase) ResolveDispute(ctx context.Context, resolverID, dispute
 	shares := map[string]float64{}
 	remaining := talentAmountNaira
 	var owed float64 // the part of the award TrustCore can't pay from escrow
-	var anyCore, anyVault bool
 	for _, m := range inScope {
 		share := min(remaining, held[m.ID])
 		shares[m.ID] = share
 		remaining -= share
-		if !core[m.ID] {
-			anyVault = true
-			continue
-		}
-		anyCore = true
 		if share < held[m.ID]-settlementEpsilon {
 			owed += share
 		}
@@ -521,12 +511,7 @@ func (u *disputeUsecase) ResolveDispute(ctx context.Context, resolverID, dispute
 		}
 	}
 	for _, m := range inScope {
-		if core[m.ID] {
-			err = u.milestoneUsecase.RuleCore(ctx, m.ID, shares[m.ID] >= held[m.ID]-settlementEpsilon)
-		} else {
-			err = u.milestoneUsecase.BeginVaultSettlement(ctx, m.ID, shares[m.ID])
-		}
-		if err != nil {
+		if err := u.milestoneUsecase.RuleCore(ctx, m.ID, shares[m.ID] >= held[m.ID]-settlementEpsilon); err != nil {
 			return nil, fmt.Errorf("couldn't record the ruling on '%s': %w", m.Title, err)
 		}
 	}
@@ -546,12 +531,7 @@ func (u *disputeUsecase) ResolveDispute(ctx context.Context, resolverID, dispute
 			award = "talent awarded " + formatNaira(talentAmountNaira)
 		}
 		summary = fmt.Sprintf("%s — %s.", resolution, award)
-		if anyVault {
-			summary += " The client must confirm it with the code PayPetal emails them."
-		}
-		if anyCore {
-			summary += " PayPetal is sending the money in escrow."
-		}
+		summary += " PayPetal is sending the money in escrow."
 		if owed > settlementEpsilon {
 			summary += fmt.Sprintf(" One payment can't be split, so the client gets it back in full and must then pay the talent's %s as a settlement.", formatNaira(owed))
 		}

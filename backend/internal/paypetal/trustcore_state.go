@@ -7,45 +7,8 @@ import (
 	"net/url"
 )
 
-// Automatic payouts, the way PayPetal's guides describe them: GigPurse keeps
-// a payout sub-wallet topped up, and each payout is a TrustCore agreement
-// that sub-wallet funds on the spot, then releases to the payee's linked bank
-// account. https://paypetal.readme.io/reference/createtrustcoreagreement
-
-// SubWallet is one of GigPurse's sub-wallets. ID is what TrustCore takes as
-// the initiator; AccountNumber is where to send money to top it up.
-type SubWallet struct {
-	ID            string  `json:"id"`
-	RecordID      string  `json:"recordId"`
-	Name          string  `json:"name"`
-	Currency      string  `json:"currency"`
-	Balance       float64 `json:"accountBalance"`
-	BankName      string  `json:"bankName"`
-	AccountNumber string  `json:"accountNumber"`
-	AccountName   string  `json:"accountName"`
-}
-
-const subWalletPath = "/api/v1/account/subwallet"
-
-// GetSubWallet looks a sub-wallet up by the reference it was created with,
-// including its live balance. ErrNotFound if there is none.
-func (c *Client) GetSubWallet(ctx context.Context, reference string) (*SubWallet, error) {
-	var out SubWallet
-	if err := c.do(ctx, http.MethodGet, subWalletPath+"?recordId="+url.QueryEscape(reference), nil, &out); err != nil {
-		return nil, notFound(err, "subwallet_not_found")
-	}
-	return &out, nil
-}
-
-// CreateSubWallet needs PayPetal to have verified the business.
-func (c *Client) CreateSubWallet(ctx context.Context, name, reference string) (*SubWallet, error) {
-	body := map[string]string{"name": name, "currency": "NGN", "reference": reference}
-	var out SubWallet
-	if err := c.do(ctx, http.MethodPost, subWalletPath+"/create", body, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
-}
+// TrustCore payout accounts, and a TrustCore agreement's state, release and
+// refund. https://paypetal.readme.io/reference/gettrustcoreagreement
 
 const payoutAccountsPath = "/api/v1/escrow/payout-accounts/"
 
@@ -63,40 +26,6 @@ func (c *Client) LinkPayoutAccount(ctx context.Context, customerID, accountNumbe
 	return err
 }
 
-// SubWalletPayout is a TrustCore agreement funded straight from a sub-wallet.
-type SubWalletPayout struct {
-	ReferenceID  string
-	SubWalletID  string
-	CustomerID   string // who gets paid
-	Amount       string // FormatAmount
-	Description  string
-	RedirectURL  string // required by PayPetal even though nobody visits it
-	PayoutRecord string // GigPurse's payout ID, kept in metadata
-}
-
-// CreateSubWalletPayout takes Amount plus PayPetal's fee out of the
-// sub-wallet immediately. It returns nil if an agreement with this reference
-// already exists, since a retry must never fund a second one; the caller
-// checks with GetTrustCore that it's the agreement it expects.
-// insufficient_subwallet_balance means nothing was taken.
-func (c *Client) CreateSubWalletPayout(ctx context.Context, in SubWalletPayout) error {
-	body := map[string]any{
-		"referenceId":  in.ReferenceID,
-		"initiator":    in.SubWalletID,
-		"counterparty": in.CustomerID,
-		"currency":     "NGN",
-		"amount":       in.Amount,
-		"description":  in.Description,
-		"redirectUrl":  in.RedirectURL,
-		"metadata":     map[string]string{"payoutId": in.PayoutRecord},
-	}
-	err := c.do(ctx, http.MethodPost, "/api/v1/escrow/trustcores", body, nil)
-	if IsCode(err, "agreement_exists") {
-		return nil
-	}
-	return err
-}
-
 // TrustCore is the state of a TrustCore agreement. PayoutStatus is NONE,
 // PENDING, PROCESSING, COMPLETED, FAILED or REFUNDED (the bank sent it back);
 // RefundStatus uses the same words for money returned to the sub-wallet.
@@ -105,7 +34,7 @@ type TrustCore struct {
 	Status     string // ONGOING or COMPLETED
 	Amount     float64
 	CustomerID string // who it pays
-	// PayerID is the client who funded it, "" when a sub-wallet did.
+	// PayerID is the customer who funded it.
 	PayerID        string
 	MerchantCharge float64
 	// FeePayer is CUSTOMER (PayPetal's fee was added to what the client paid)
@@ -161,8 +90,9 @@ func (c *Client) CompleteTrustCore(ctx context.Context, reference string) error 
 	return c.do(ctx, http.MethodPut, trustCorePath+url.PathEscape(reference)+"/complete", nil, nil)
 }
 
-// RefundTrustCore returns an unpaid agreement's money to the sub-wallet that
-// funded it. Asynchronous: wait for RefundStatus COMPLETED.
+// RefundTrustCore returns an agreement's unreleased money, plus our merchant
+// charge, to the client's linked bank account. Asynchronous: wait for
+// RefundStatus COMPLETED.
 func (c *Client) RefundTrustCore(ctx context.Context, reference string) error {
 	return c.do(ctx, http.MethodPut, trustCorePath+url.PathEscape(reference)+"/refund", nil, nil)
 }

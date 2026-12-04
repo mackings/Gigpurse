@@ -16,12 +16,9 @@ import {
 import { Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
 
-// Escrowed money only moves on the client's say-so once they enter a 6-digit
-// emailed code: from PayPetal for TrustVault payments, from GigPurse for
-// TrustCore ones (provider). Two steps: ask for the email, then enter the code.
-export const codeSender = (provider) => (provider === "trustcore" ? "GigPurse" : "PayPetal");
-
-export default function ReleaseCodeDialog({ trigger, title, description, confirmLabel, successMessage, provider, onSendCode, onConfirm }) {
+// Escrowed money only moves on the client's say-so once they enter the 6-digit
+// code GigPurse emails them. Two steps: ask for the email, then enter the code.
+export default function ReleaseCodeDialog({ trigger, title, description, confirmLabel, successMessage, onSendCode, onConfirm }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
@@ -99,7 +96,7 @@ export default function ReleaseCodeDialog({ trigger, title, description, confirm
                 className="mt-1.5 tracking-widest tabular-nums"
               />
               <p className="text-xs text-muted-foreground mt-1.5">
-                {codeSender(provider)} emailed it to the address on your account. It works once and expires after 20 minutes.
+                GigPurse emailed it to the address on your account. It works once and expires after 20 minutes.
               </p>
             </div>
             <DialogFooter className="gap-2 sm:gap-2">

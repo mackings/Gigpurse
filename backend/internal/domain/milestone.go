@@ -23,13 +23,10 @@ import (
 //	             so this is a clean cancel, no dispute needed (terminal)
 //	disputed  -- a dispute was opened over a `funded` milestone (directly, by
 //	             ending the contract, or by withdrawing the milestone) —
-//	             locked from Release/RequestRefund/auto-release until a
-//	             moderator resolves that dispute
-//	settling  -- TrustVault only: a moderator has ruled, and the client still
-//	             has to enter their emailed code before the money can move
-//	releasing -- TrustCore only: PayPetal is sending the money to the talent's
-//	             bank; becomes "released" once PayPetal says it arrived
-//	refunding -- TrustCore only: likewise, back to the client's bank
+//	             locked from Release/RequestRefund until a moderator rules
+//	releasing -- the money is on its way to the talent's bank; it becomes
+//	             "released" only once PayPetal says it arrived
+//	refunding -- likewise, back to the client's bank, then "refunded"
 type Milestone struct {
 	ID         string                      `json:"id" bson:"_id"`
 	ContractID string                      `json:"contract_id" bson:"contract_id"`
@@ -49,16 +46,16 @@ type Milestone struct {
 	LastReminderAt *time.Time `json:"last_reminder_at,omitempty" bson:"last_reminder_at,omitempty"`
 
 	// EscrowReference points at the EscrowAgreement backing this milestone's
-	// PayPetal TrustVault payment — set by Fund, confirmed by FinalizeFund.
+	// PayPetal TrustCore payment — set by Fund, confirmed by FinalizeFund.
 	EscrowReference string `json:"-" bson:"escrow_reference,omitempty"`
-	// EscrowProvider mirrors the agreement's Provider so the frontend knows
-	// whether releasing needs a code.
+	// EscrowProvider is the agreement's Provider: "trustcore", or older
+	// values on milestones paid before it.
 	EscrowProvider string `json:"escrow_provider,omitempty" bson:"escrow_provider,omitempty"`
-	// SettlementTalent is what a moderator awarded the talent on a "settling"
-	// milestone; the client gets the rest back.
-	SettlementTalent *float64 `json:"settlement_talent,omitempty" bson:"settlement_talent,omitempty"`
+	// EscrowAmount is what's held for the talent once it's paid: their share,
+	// less PayPetal's fee if PayPetal took that from the escrow.
+	EscrowAmount float64 `json:"escrow_amount,omitempty" bson:"escrow_amount,omitempty"`
 	// ReleaseNudgedAt is the last time a client was reminded about an
-	// overdue TrustVault release request.
+	// overdue release request.
 	ReleaseNudgedAt *time.Time `json:"-" bson:"release_nudged_at,omitempty"`
 
 	// DisputeID does double duty: on an original milestone it's set the
@@ -81,17 +78,16 @@ type Milestone struct {
 // the client's money in escrow.
 func MilestoneHoldsMoney(status string) bool {
 	switch status {
-	case "funded", "disputed", "settling", "releasing", "refunding":
+	case "funded", "disputed", "releasing", "refunding":
 		return true
 	}
 	return false
 }
 
-// AwaitingClientSettlement reports whether a moderator has ruled on this and
-// the client still owes the next step: confirming the ruling with their code
-// (or paying a settlement ordered before TrustVault).
+// AwaitingClientSettlement reports whether this is a payment a moderator
+// ordered the client to make that they haven't paid yet.
 func (m *Milestone) AwaitingClientSettlement() bool {
-	return m.Status == "settling" || (m.Status == "accepted" && m.DisputeID != "")
+	return m.Status == "accepted" && m.DisputeID != ""
 }
 
 // MilestoneNegotiationEntry records one offer in a milestone's back-and-forth
@@ -148,7 +144,7 @@ type MilestoneUsecase interface {
 	// one — only while it's awaiting a response, before it clutters the
 	// history with a rejected/superseded entry.
 	Withdraw(ctx context.Context, contractID, milestoneID, userID string) error
-	// Fund starts a PayPetal escrow payment for an accepted milestone and
+	// Fund starts a PayPetal TrustCore payment for an accepted milestone and
 	// returns a hosted checkout URL — it no longer moves money itself or
 	// flips the milestone to "funded" synchronously; FinalizeFund does that
 	// once the payment is confirmed (by the webhook or a frontend poll).
@@ -162,34 +158,30 @@ type MilestoneUsecase interface {
 	// "" for requesterRole from any ordinary participant-only call site.
 	List(ctx context.Context, contractID, requesterID, requesterRole string) ([]*Milestone, error)
 
-	// Money only moves on the client's say-so with a 6-digit emailed code:
-	// PayPetal sends it for TrustVault, GigPurse for TrustCore. A TrustCore
-	// code does one thing only: SendMilestoneReleaseCode's works with Release
-	// and SendReleaseCode's with RequestRefund.
+	// Money only moves on the client's say-so with a 6-digit code GigPurse
+	// emails them, which does one thing only: SendMilestoneReleaseCode's
+	// works with Release, SendReleaseCode's with RequestRefund.
 	SendMilestoneReleaseCode(ctx context.Context, contractID, milestoneID, userID string) error
 	SendReleaseCode(ctx context.Context, userID, referenceID string) error
-	// BeginVaultSettlement records a moderator's ruling on a disputed
-	// TrustVault milestone — never exposed on any HTTP route.
-	BeginVaultSettlement(ctx context.Context, milestoneID string, talentAward float64) error
-	// ReconcileVault finishes or undoes releases PayPetal hadn't confirmed.
-	ReconcileVault(ctx context.Context)
 
-	// RuleCore carries out a moderator's ruling on a disputed TrustCore
-	// milestone: all of it to the talent, or all of it back to the client
-	// (TrustCore can't split one payment). Never exposed on any HTTP route.
+	// RuleCore carries out a moderator's ruling on a disputed milestone: all
+	// of it to the talent, or all of it back to the client (TrustCore can't
+	// split one payment). Never exposed on any HTTP route.
 	RuleCore(ctx context.Context, milestoneID string, toTalent bool) error
 	// CreateSettlement records what the client owes the talent after a split
 	// ruling refunded them. It's fee-free, goes to the talent as soon as it's
 	// paid, and exists at most once per dispute. Never exposed on any HTTP
 	// route.
 	CreateSettlement(ctx context.Context, contractID, disputeID string, amount float64) error
-	// ReconcileCore moves every TrustCore release and refund one step on,
-	// going by what PayPetal says. Safe to call often and concurrently.
+	// ReconcileCore moves every release and refund one step on, going by what
+	// PayPetal says. Safe to call often and concurrently.
 	ReconcileCore(ctx context.Context)
 	// SyncCore is ReconcileCore for one payment, right now.
 	SyncCore(ctx context.Context, reference string)
-	// CoreAttention lists stuck TrustCore payments, for admins.
+	// CoreAttention lists stuck payments, and CorePayments the latest ones,
+	// for admins.
 	CoreAttention(ctx context.Context) ([]*EscrowAttention, error)
+	CorePayments(ctx context.Context, limit int) ([]*EscrowPayment, error)
 
 	// RequestRefund returns a funded payment to the client, with their code.
 	RequestRefund(ctx context.Context, clientID, referenceID, code string) error
