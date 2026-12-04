@@ -80,7 +80,7 @@ func (f *PayPetalFake) PayCore(reference string) {
 	c.status = "SUCCESS"
 	f.trustcores[reference] = &trustCoreFake{state: paypetal.TrustCore{
 		Reference: reference, Status: "ONGOING", Amount: naira(c.in.Amount), MerchantCharge: naira(c.in.MerchantCharge),
-		CustomerID: c.in.PayeeID, PayerID: c.in.PayerID, PayoutStatus: "NONE", RefundStatus: "NONE",
+		CustomerID: c.in.PayeeID, PayerID: c.in.PayerID, PayoutStatus: "NONE", RefundStatus: "NONE", FeePayer: "CUSTOMER",
 	}}
 }
 

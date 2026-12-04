@@ -53,9 +53,9 @@ func TestTrustCoreWireFormat(t *testing.T) {
 		t.Fatalf("%q %v %s %s", got, err, method, path)
 	}
 
-	reply = `{"status":"success","responseData":{"reference":"tc1","amount":180,"merchantChargeAmount":30,"payerCustomer":{"customerId":"cust_client"},"receiverCustomer":{"customerId":"cust_talent"},"status":"ONGOING","payoutStatus":"NONE","refundStatus":"NONE"}}`
+	reply = `{"status":"success","responseData":{"reference":"tc1","amount":180,"merchantChargeAmount":30,"payerCustomer":{"customerId":"cust_client"},"receiverCustomer":{"customerId":"cust_talent"},"status":"ONGOING","feePayer":"MERCHANT","payoutStatus":"NONE","refundStatus":"NONE"}}`
 	tc, err := c.GetTrustCore(ctx, "tc1")
-	if err != nil || tc.Amount != 180 || tc.MerchantCharge != 30 || tc.PayerID != "cust_client" || tc.CustomerID != "cust_talent" {
+	if err != nil || tc.FeePayer != "MERCHANT" || tc.Amount != 180 || tc.MerchantCharge != 30 || tc.PayerID != "cust_client" || tc.CustomerID != "cust_talent" {
 		t.Fatalf("%+v %v", tc, err)
 	}
 

@@ -35,6 +35,9 @@ type EscrowAgreement struct {
 	// numbers stay accurate even if the rates change going forward.
 	AmountNaira      float64 `json:"amount" bson:"amount_naira"`
 	PlatformFeeNaira float64 `json:"platform_fee" bson:"platform_fee_naira"`
+	// PayPetalFeeNaira is PayPetal's own fee when it came out of AmountNaira
+	// (TrustCore, feePayer MERCHANT). AmountNaira is already net of it.
+	PayPetalFeeNaira float64 `json:"paypetal_fee,omitempty" bson:"paypetal_fee_naira,omitempty"`
 
 	// Provider is "trustcore" or "trustvault", or "" on records from before
 	// either (which nothing acts on any more).
@@ -87,8 +90,9 @@ type EscrowAttention struct {
 	RetryAt     *time.Time `json:"retry_at,omitempty"`
 }
 
-// RefundTotal is everything the initiator paid into escrow: the talent's share
-// plus GigPurse's fee. PayPetal's own checkout fee is on top and not refunded.
+// RefundTotal is what a refund returns: what's escrowed for the talent plus
+// GigPurse's fee. PayPetal's own fee is never refunded, whether it was added
+// to the checkout or taken out of the escrowed amount.
 func (a *EscrowAgreement) RefundTotal() float64 {
 	return a.AmountNaira + a.PlatformFeeNaira
 }

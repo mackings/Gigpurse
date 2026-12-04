@@ -838,3 +838,57 @@ func TestCore_OnlyOnChosenContracts(t *testing.T) {
 		}
 	}
 }
+
+// With feePayer MERCHANT PayPetal takes its fee out of the escrowed amount
+// (₦2.70 of ₦180 on live). That's accepted, and paid out as escrowed, but
+// nothing else is.
+func TestCore_PayPetalsFeeFromTheEscrow(t *testing.T) {
+	for _, tc := range []struct {
+		name, feePayer string
+		escrowed       float64
+		ok             bool
+	}{
+		{"1.5% fee, business pays", "MERCHANT", 443.25, true},
+		{"2% fee, business pays", "MERCHANT", 441, true},
+		{"more than a fee", "MERCHANT", 440, false},
+		{"fee meant to be on the client", "CUSTOMER", 443.25, false},
+		{"more than was paid", "MERCHANT", 451, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newCoreFixture(t)
+			pp := f.app.paypetal
+			id := f.acceptedMilestone(500)
+			ref := f.startFunding(id)
+			pp.PayCore(ref)
+			pp.ChangeCore(ref, func(c *paypetal.TrustCore) { c.Amount, c.FeePayer = tc.escrowed, tc.feePayer })
+			f.webhook(ref)
+			if !tc.ok {
+				f.status(id, "accepted")
+				if got := f.attention(); len(got) != 1 || !got[0].Held {
+					t.Fatalf("expected it held, got %+v", got)
+				}
+				return
+			}
+			f.status(id, "funded")
+			if a := f.agreement(ref); a.AmountNaira != tc.escrowed || a.PayPetalFeeNaira != toKobo(450-tc.escrowed) {
+				t.Fatalf("expected what PayPetal escrowed recorded, got %+v", a)
+			}
+			if n, paid := f.entries(f.clientTok, "escrow_hold", ref); n != 1 || paid != 525 {
+				t.Fatalf("the client still paid 525, got %v", paid)
+			}
+			f.releaseCore(id)
+			f.reconcile() // the amounts now match exactly, so nothing is held
+			if pp.Completes != 1 || len(f.attention()) != 0 {
+				t.Fatalf("expected it released, got %d releases and %+v", pp.Completes, f.attention())
+			}
+			pp.SettleTransfer(ref, "COMPLETED")
+			f.reconcile()
+			f.status(id, "released")
+			if w := f.wallet(f.musicianTok); w.TotalEarned != tc.escrowed {
+				t.Fatalf("expected %v earned, got %v", tc.escrowed, w.TotalEarned)
+			}
+		})
+	}
+}
+
+func toKobo(n float64) float64 { return float64(int64(n*100+0.5)) / 100 }

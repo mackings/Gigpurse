@@ -108,8 +108,11 @@ type TrustCore struct {
 	// PayerID is the client who funded it, "" when a sub-wallet did.
 	PayerID        string
 	MerchantCharge float64
-	PayoutStatus   string
-	RefundStatus   string
+	// FeePayer is CUSTOMER (PayPetal's fee was added to what the client paid)
+	// or MERCHANT (it comes out of the escrowed amount instead).
+	FeePayer     string
+	PayoutStatus string
+	RefundStatus string
 }
 
 type trustCoreWire struct {
@@ -125,10 +128,11 @@ type trustCoreWire struct {
 		CustomerID string `json:"customerId"`
 	} `json:"payerCustomer"`
 	MerchantCharge float64 `json:"merchantChargeAmount"`
+	FeePayer       string  `json:"feePayer"`
 }
 
 func (w trustCoreWire) state() *TrustCore {
-	t := &TrustCore{Reference: w.Reference, Status: w.Status, Amount: w.Amount, MerchantCharge: w.MerchantCharge, PayoutStatus: w.PayoutStatus, RefundStatus: w.RefundStatus}
+	t := &TrustCore{Reference: w.Reference, Status: w.Status, Amount: w.Amount, MerchantCharge: w.MerchantCharge, FeePayer: w.FeePayer, PayoutStatus: w.PayoutStatus, RefundStatus: w.RefundStatus}
 	if w.PayerCustomer != nil {
 		t.PayerID = w.PayerCustomer.CustomerID
 	}

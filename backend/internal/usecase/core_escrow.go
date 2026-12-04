@@ -285,6 +285,10 @@ func (u *milestoneUsecase) finalizeCore(ctx context.Context, a *domain.EscrowAgr
 		return nil, ErrPaymentHeld
 	}
 
+	// PayPetal may have taken its fee out of the talent's share. What it
+	// escrowed is what can be released or refunded, so that's recorded from
+	// here on. The client still paid the full amount.
+	fee := max(feeTaken(a.AmountNaira, tc), 0)
 	if err := u.walletRepo.AddTransactionOnce(ctx, &domain.Transaction{
 		ID: reference + ":escrow_hold", UserID: a.InitiatorUserID, Type: "escrow_hold", Amount: a.RefundTotal(),
 		Description: fmt.Sprintf("Escrow funded: %s", m.Title), Reference: reference,
@@ -300,6 +304,9 @@ func (u *milestoneUsecase) finalizeCore(ctx context.Context, a *domain.EscrowAgr
 			return false
 		}
 		a.Status, a.Held, a.MoveError = "ONGOING", false, ""
+		if fee > 0 {
+			a.AmountNaira, a.PayPetalFeeNaira = toKobo(a.AmountNaira-fee), fee
+		}
 		if a.Intent == "" {
 			a.Intent = intent
 		}
@@ -750,10 +757,35 @@ func (u *milestoneUsecase) CoreAttention(ctx context.Context) ([]*domain.EscrowA
 	return out, nil
 }
 
-// coreMismatch says how PayPetal's agreement differs from our record, or "".
-func coreMismatch(a *domain.EscrowAgreement, tc *paypetal.TrustCore) string {
+// maxPayPetalFee is the most PayPetal's own fee may take out of an escrowed
+// amount. It charged 1.5% on live (₦2.70 of ₦180, 4 Dec 2026); anything more
+// than this is treated as a mismatch.
+const maxPayPetalFee = 0.02
+
+// feeTaken is how much PayPetal took out of the escrowed amount for its own
+// fee, or -1 if the difference isn't that: it only does so when the business
+// absorbs its fees (feePayer MERCHANT), and only by a small share.
+func feeTaken(expected float64, tc *paypetal.TrustCore) float64 {
+	diff := toKobo(expected - tc.Amount)
 	switch {
-	case !sameAmount(tc.Amount, a.AmountNaira) || !sameAmount(tc.MerchantCharge, a.PlatformFeeNaira):
+	case sameAmount(tc.Amount, expected):
+		return 0
+	case tc.FeePayer == "MERCHANT" && diff > 0 && diff <= toKobo(expected*maxPayPetalFee)+settlementEpsilon:
+		return diff
+	}
+	return -1
+}
+
+// coreMismatch says how PayPetal's agreement differs from our record, or "".
+// Once a payment is confirmed our record holds what PayPetal escrowed, so
+// from then on the amounts must match exactly.
+func coreMismatch(a *domain.EscrowAgreement, tc *paypetal.TrustCore) string {
+	expected := a.AmountNaira
+	if a.Status == "PENDING" && feeTaken(a.AmountNaira, tc) > 0 {
+		expected = tc.Amount
+	}
+	switch {
+	case !sameAmount(tc.Amount, expected) || !sameAmount(tc.MerchantCharge, a.PlatformFeeNaira):
 		return fmt.Sprintf("PayPetal has %s plus a %s fee, not %s plus %s. Check %s in the PayPetal dashboard.",
 			formatNaira(tc.Amount), formatNaira(tc.MerchantCharge), formatNaira(a.AmountNaira), formatNaira(a.PlatformFeeNaira), a.ReferenceID)
 	case tc.CustomerID != a.CounterpartyCustomerID || tc.PayerID != a.InitiatorCustomerID:
