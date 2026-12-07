@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import TalentCard from "@/components/talent/TalentCard";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -29,17 +28,17 @@ function buildQuery(filters) {
 
 function TalentCardSkeleton() {
   return (
-    <Card size="sm" className="pt-0 animate-pulse">
-      <div className="h-40 bg-muted rounded-t-xl" />
-      <div className="px-(--card-spacing) pt-3 space-y-3">
-        <div className="h-4 w-2/3 bg-muted rounded" />
-        <div className="h-3 w-1/3 bg-muted rounded" />
+    <div className="rounded-2xl border border-border bg-card overflow-hidden animate-pulse motion-reduce:animate-none">
+      <div className="h-44 bg-muted" />
+      <div className="p-4 space-y-3">
+        <div className="h-3 w-1/4 bg-muted rounded" />
+        <div className="h-4 w-1/2 bg-muted rounded" />
         <div className="flex gap-1.5">
           <div className="h-5 w-14 bg-muted rounded-full" />
           <div className="h-5 w-14 bg-muted rounded-full" />
         </div>
       </div>
-    </Card>
+    </div>
   );
 }
 

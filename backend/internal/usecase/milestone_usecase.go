@@ -38,6 +38,26 @@ type milestoneUsecase struct {
 	coreBusy  sync.Map
 	corePass  sync.Mutex
 	corePolls pollTimes
+	// hirePaid runs when a contract's first payment is in escrow.
+	hirePaid func(ctx context.Context, contract *domain.Contract)
+}
+
+func (u *milestoneUsecase) OnHirePaid(fn func(ctx context.Context, contract *domain.Contract)) {
+	u.hirePaid = fn
+}
+
+// hireConfirmed tells the hire's owner its first payment is in escrow, and
+// reports whether m was that payment. Only the first call for a contract
+// does anything (MarkHireConfirmed).
+func (u *milestoneUsecase) hireConfirmed(ctx context.Context, m *domain.Milestone) bool {
+	contract, err := u.contractRepo.GetByID(ctx, m.ContractID)
+	if err != nil || contract.HireMilestoneID != m.ID {
+		return false
+	}
+	if u.hirePaid != nil {
+		u.hirePaid(ctx, contract)
+	}
+	return true
 }
 
 func NewMilestoneUsecase(
@@ -471,7 +491,14 @@ func (u *milestoneUsecase) List(ctx context.Context, contractID, requesterID, re
 	if !isParticipant && !isStaff {
 		return nil, errors.New("unauthorized: not a participant on this contract")
 	}
-	return u.milestoneRepo.ListByContract(ctx, contractID)
+	milestones, err := u.milestoneRepo.ListByContract(ctx, contractID)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range milestones {
+		m.ConfirmsHire = m.ID == contract.HireMilestoneID
+	}
+	return milestones, nil
 }
 
 // StartReminderScanner polls every checkInterval for milestones stuck in

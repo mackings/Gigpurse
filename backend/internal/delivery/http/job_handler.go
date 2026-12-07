@@ -32,7 +32,10 @@ func (h *JobHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/jobs/save", JWTMiddleware(h.SaveJob))
 	mux.HandleFunc("/jobs/unsave", JWTMiddleware(h.UnsaveJob))
 	mux.HandleFunc("/jobs/saved", JWTMiddleware(h.ListSavedJobs))
-	mux.HandleFunc("/jobs/fund", JWTMiddleware(h.FundEscrow))
+	mux.HandleFunc("/jobs/publish", JWTMiddleware(h.PublishJob))
+	// The old name for /jobs/publish, still called by older frontends.
+	mux.HandleFunc("/jobs/fund", JWTMiddleware(h.PublishJob))
+	mux.HandleFunc("POST /jobs/hire/cancel", JWTMiddleware(h.CancelHire))
 	mux.HandleFunc("/jobs/close", JWTMiddleware(h.CloseJob))
 }
 
@@ -286,29 +289,52 @@ func (h *JobHandler) CloseJob(w http.ResponseWriter, r *http.Request) {
 	respondSuccess(w, http.StatusOK, "job closed successfully", job)
 }
 
-func (h *JobHandler) FundEscrow(w http.ResponseWriter, r *http.Request) {
+// jobAction decodes {"job_id"} for a client acting on their own job.
+func jobAction(w http.ResponseWriter, r *http.Request) (userID, jobID string, ok bool) {
 	if r.Method != http.MethodPost {
 		respondError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")
-		return
+		return "", "", false
 	}
 	userID, role, ok := GetUserFromContext(r.Context())
 	if !ok || role != "client" {
-		respondError(w, http.StatusForbidden, "forbidden", "unauthorized: only clients can fund escrow")
-		return
+		respondError(w, http.StatusForbidden, "forbidden", "unauthorized: only clients can do this")
+		return "", "", false
 	}
 	var req struct {
 		JobID string `json:"job_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondError(w, http.StatusBadRequest, "invalid_request_body", "invalid request body")
+		return "", "", false
+	}
+	return userID, req.JobID, true
+}
+
+func (h *JobHandler) PublishJob(w http.ResponseWriter, r *http.Request) {
+	userID, jobID, ok := jobAction(w, r)
+	if !ok {
 		return
 	}
-	job, err := h.jobUsecase.FundEscrow(r.Context(), userID, req.JobID)
+	job, err := h.jobUsecase.PublishJob(r.Context(), userID, jobID)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "fund_escrow_failed", err.Error())
+		respondError(w, http.StatusBadRequest, "publish_failed", err.Error())
 		return
 	}
-	respondSuccess(w, http.StatusOK, "escrow funded — job is now live", job)
+	respondSuccess(w, http.StatusOK, "gig is live", job)
+}
+
+// CancelHire calls off a hire the client hasn't paid for yet.
+func (h *JobHandler) CancelHire(w http.ResponseWriter, r *http.Request) {
+	userID, jobID, ok := jobAction(w, r)
+	if !ok {
+		return
+	}
+	job, err := h.jobUsecase.CancelHire(r.Context(), userID, jobID)
+	if err != nil {
+		respondError(w, http.StatusBadRequest, "cancel_hire_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "hire cancelled", job)
 }
 
 func (h *JobHandler) ApplyForJob(w http.ResponseWriter, r *http.Request) {
@@ -393,8 +419,8 @@ func (h *JobHandler) HandleApplications(w http.ResponseWriter, r *http.Request) 
 	respondError(w, http.StatusBadRequest, "missing_job_id", "job_id query parameter is required for clients")
 }
 
-// AcceptApplication hires the applicant immediately — no payment involved,
-// see jobUsecase.AcceptApplication for why. Responds with the new Contract.
+// AcceptApplication picks the applicant and responds with the new Contract,
+// whose hire_milestone_id is the payment the client makes next.
 func (h *JobHandler) AcceptApplication(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		respondError(w, http.StatusMethodNotAllowed, "method_not_allowed", "method not allowed")

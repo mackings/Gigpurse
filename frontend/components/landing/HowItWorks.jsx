@@ -6,7 +6,7 @@ import { Search, Send, MessageCircle, PartyPopper, UserPlus, Radar, CalendarChec
 const clientSteps = [
   { icon: Search, title: "Browse talent", description: "Search through our curated list of verified talent by genre, instrument, or location." },
   { icon: Send, title: "Request booking", description: "Send a booking request with your event details, date, and budget." },
-  { icon: MessageCircle, title: "Chat & confirm", description: "Discuss details with the talent and finalize your booking." },
+  { icon: MessageCircle, title: "Agree & pay", description: "Agree the price in chat, then pay it into escrow. The talent is paid when you release it." },
   { icon: PartyPopper, title: "Enjoy & review", description: "Have an amazing event and leave a review for the community." },
 ];
 

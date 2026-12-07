@@ -10,8 +10,13 @@ const POPUP_FEATURES = "width=480,height=760,menubar=no,toolbar=no,location=yes,
 // payment is confirmed — this is what fires `onClose`. If the user closes
 // the popup manually instead, the fallback poll on `popup.closed` catches
 // that too, so `onClose` always eventually fires either way.
-export function openPaymentPopup(url, { onClose } = {}) {
-  const popup = window.open(url, "paypetal-checkout", POPUP_FEATURES);
+export function openPaymentPopup(url, { onClose, popup: opened } = {}) {
+  let popup = opened;
+  if (popup && !popup.closed) {
+    popup.location.href = url;
+  } else {
+    popup = window.open(url, "paypetal-checkout", POPUP_FEATURES);
+  }
   if (!popup) {
     // Blocked by a popup blocker (some browsers are strict about `window.open`
     // calls that happen after an awaited API response, not a direct click) —
@@ -40,4 +45,34 @@ export function openPaymentPopup(url, { onClose } = {}) {
   const poll = setInterval(() => {
     if (popup.closed) finish();
   }, 700);
+}
+
+// payWithPopup opens the checkout window straight away, on the click itself,
+// so browsers allow it even though the payment link only arrives after one
+// or more API calls (hiring someone, then starting their payment). getUrl
+// returns the checkout link; if it fails, the blank window is closed and the
+// error is passed on.
+export async function payWithPopup(getUrl, { onClose } = {}) {
+  const popup = window.open("", "paypetal-checkout", POPUP_FEATURES);
+  if (popup) {
+    try {
+      popup.document.title = "Opening secure checkout…";
+      popup.document.body.style.cssText = "font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;color:#555";
+      popup.document.body.textContent = "Opening PayPetal's secure checkout…";
+    } catch {
+      // Not ours to write to; it'll be pointed at the checkout below anyway.
+    }
+  }
+  let url;
+  try {
+    url = await getUrl();
+  } catch (err) {
+    popup?.close();
+    throw err;
+  }
+  if (!url) {
+    popup?.close();
+    return;
+  }
+  openPaymentPopup(url, { onClose, popup });
 }

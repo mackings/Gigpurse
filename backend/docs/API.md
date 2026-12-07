@@ -474,11 +474,10 @@ Status codes: `200`, `400`, `401`.
 
 ### `POST /jobs`
 
-Creates a job listing. New jobs start `status: "pending_funding"` — they are
-invisible to talent (excluded from `status=open` listings, recommendations,
-and applications) until the client funds escrow via `POST /jobs/fund`. This
-guarantees that any job talent can see and apply to already has its budget
-held in escrow.
+Creates a job listing. New jobs go live straight away (`status: "open"`) and
+matching musicians are notified. Nothing is paid until the client hires
+someone (see `POST /jobs/applications/accept`). Requires the client to have a
+payout account, since that's where a refund would be sent.
 
 Auth: required, role `client`.
 
@@ -516,8 +515,7 @@ Response `201`:
   "instrument": "Guitar",
   "genre": "Afrobeats",
   "location": "Lagos",
-  "status": "pending_funding",
-  "escrow_funded": false
+  "status": "open"
 }
 ```
 
@@ -527,10 +525,10 @@ Status codes: `201`, `400`, `401`, `403`, `405`.
 
 Edits a job the caller posted. Same body shape as `POST /jobs` plus
 `job_id`. Every field is required same as creation (this replaces the
-editable fields, not a partial patch). `budget` can't be changed once
-`escrow_funded` is `true` — the held amount is already locked to the
-original figure. Every musician with a still-pending application to this
-job is notified that it changed.
+editable fields, not a partial patch). Only while the job is `open` (or an
+old `pending_funding` draft): once someone is picked it can't be edited.
+Every musician with a still-pending application to this job is notified
+that it changed.
 
 Auth: required, role `client`, must be the job's creator.
 
@@ -540,10 +538,9 @@ Status codes: `200`, `400`, `401`, `403`.
 
 Manually stops a job accepting applications without hiring anyone —
 distinct from a job going `active` because someone was hired. Only
-callable from `status: "open"` or `"pending_funding"`. If escrow was
-already funded, the held amount is refunded back to the client's wallet
-balance (recorded as an `escrow_release` transaction) since there's no
-counterparty left to pay. Every musician with a still-pending application
+callable from `status: "open"` or `"pending_funding"`; no money is ever
+attached to an open job. To back out of a hire that hasn't been paid, use
+`POST /jobs/hire/cancel`. Every musician with a still-pending application
 is notified the job closed.
 
 Body: `{"job_id": "..."}`.
@@ -554,20 +551,34 @@ Auth: required, role `client`, must be the job's creator.
 
 Status codes: `200`, `400`, `401`, `403`.
 
-### `POST /jobs/fund`
+### `POST /jobs/publish`
 
-Funds a `pending_funding` job's escrow from the client's wallet balance
-(`GET /wallet` / `POST /wallet/deposit`) and flips it to `status: "open"`,
-making it visible to talent. Fails with `400` if the wallet balance is
-below the job's budget, or if the job isn't currently `pending_funding`
-(already funded, or not owned by the caller).
+Puts an old unpublished draft (`status: "pending_funding"`, from before jobs
+went live when posted) onto the board. A job that's already `open` is
+returned unchanged. `POST /jobs/fund` is the old name for this route and
+still works.
 
 Auth: required, role `client`, must be the job's creator.
 
 Body: `{"job_id": "..."}`.
 
-Response `200`: the updated `Job`, with `status: "open"`,
-`escrow_funded: true`, and `escrow_amount` set to the budget that was held.
+Response `200`: the `Job`, with `status: "open"`.
+
+Status codes: `200`, `400`, `401`, `403`.
+
+### `POST /jobs/hire/cancel`
+
+Calls off a hire the client hasn't paid for yet (`status:
+"pending_hire_funding"`). The contract and its first payment are cancelled,
+the job goes back to `open`, and the picked application back to `pending`.
+If a checkout that was already opened gets paid afterwards, that money is
+refunded automatically. Fails with `400` once the hire is paid.
+
+Auth: required, role `client`, must be the job's creator.
+
+Body: `{"job_id": "..."}`.
+
+Response `200`: the updated `Job`.
 
 Status codes: `200`, `400`, `401`, `403`.
 
@@ -583,7 +594,7 @@ Query parameters:
 | --- | --- |
 | `id` | If present, returns one job (with the full `client` trust-stats object and `application_count` populated — see below). |
 | `query` | Free-text search — case-insensitive substring match against title or description. |
-| `status` | `pending_funding`, `open`, `active`, `completed`, `disputed`. |
+| `status` | `open`, `pending_hire_funding` (someone picked, client paying), `active` (paid, work under way), `completed`, `disputed`, `closed`, or `pending_funding` (old drafts). |
 | `genre` | Genre filter. |
 | `instrument` | Instrument filter. |
 | `location` | Location filter. |
@@ -592,7 +603,7 @@ Query parameters:
 | `sort_by` | `newest`, `budget`, `applications`, `popularity`, `relevance`. |
 | `sort_order` | `asc` or `desc`. |
 | `max_applications` | Only jobs with application count less than or equal to this value. |
-| `client_id` | Only jobs posted by this client. Useful for a client's own job dashboard (includes their own `pending_funding` jobs, so they can complete funding). |
+| `client_id` | Only jobs posted by this client. Useful for a client's own job dashboard. |
 
 Every job in a list response carries `application_count` (real proposal
 count) and lightweight `client_rating`/`client_review_count`. A single-job
@@ -604,8 +615,6 @@ fetch (`?id=`) additionally carries a full `client` object:
   "status": "open",
   "title": "Afrobeats guitar session",
   "budget": 500,
-  "escrow_funded": true,
-  "escrow_amount": 500,
   "application_count": 3,
   "client_rating": 4.8,
   "client_review_count": 12,
@@ -738,7 +747,16 @@ Status codes: `200`, `400`, `401`, `403`, `404`, `405`, `500`.
 
 ### `POST /jobs/applications/accept`
 
-Accepts an application, marks the job active, rejects other pending applications, and creates a contract.
+Picks an applicant and starts paying them. Creates the contract at the
+applicant's bid and its first payment (a milestone already agreed by both
+sides, its ID in `hire_milestone_id`), then the client pays it with
+`POST /milestones/fund` as usual. Meanwhile the job is
+`pending_hire_funding` and the application `accepted_pending_payment`; the
+other applicants stay pending. Once the payment is in escrow the hire is
+confirmed: the job goes `active`, the application `accepted`, the other
+applicants are told the gig is filled, and `hire_confirmed_at` is set on the
+contract. Accepting a direct booking (`POST /direct-hires/respond`) creates
+its first payment the same way.
 
 Auth: required, role `client`, must own the job.
 
@@ -752,9 +770,17 @@ Required body:
 
 Response `200`:
 
+The new `Contract`:
+
 ```json
 {
-  "message": "application accepted successfully, job is now active"
+  "id": "con_1",
+  "job_id": "job_1",
+  "client_id": "usr_1",
+  "musician_id": "usr_2",
+  "price": 450,
+  "status": "active",
+  "hire_milestone_id": "ms_1"
 }
 ```
 

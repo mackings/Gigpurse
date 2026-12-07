@@ -45,7 +45,7 @@ function MilestonePanel({ contractId, contractIds }) {
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground"
       >
-        <span>Milestones & escrow {milestones.length > 0 && `(${milestones.length})`}</span>
+        <span>Payments {milestones.length > 0 && `(${milestones.length})`}</span>
         {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </button>
       {expanded && (
@@ -55,7 +55,7 @@ function MilestonePanel({ contractId, contractIds }) {
               trigger={
                 <Button size="sm" variant="outline" className="gap-1.5">
                   <Plus className="w-3.5 h-3.5" />
-                  Propose milestone
+                  Add a payment
                 </Button>
               }
               onCreate={proposeToContract}
@@ -130,11 +130,11 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
     const needsMyReview = milestones.some((m) => m.status === "proposed" && m.proposed_by !== user?.id);
     if (needsMyReview) return { label: "Review milestone", tone: "action" };
     const needsMyFunding = role === "client" && milestones.some((m) => m.status === "accepted");
-    if (needsMyFunding) return { label: "Fund escrow", tone: "action" };
-    if (milestones.some((m) => m.status === "funded")) return { label: "Escrow funded", tone: "done" };
+    if (needsMyFunding) return { label: "Pay into escrow", tone: "action" };
+    if (milestones.some((m) => m.status === "funded")) return { label: "In escrow", tone: "done" };
     if (milestones.some((m) => m.status === "releasing")) return { label: "Payment on its way", tone: "waiting" };
     if (milestones.some((m) => m.status === "refunding")) return { label: "Refund on its way", tone: "waiting" };
-    if (role === "musician" && milestones.some((m) => m.status === "accepted")) return { label: "Awaiting funding", tone: "waiting" };
+    if (role === "musician" && milestones.some((m) => m.status === "accepted")) return { label: "Awaiting payment", tone: "waiting" };
     if (milestones.some((m) => m.status === "proposed" && m.proposed_by === user?.id)) return { label: "Awaiting response", tone: "waiting" };
     return null;
   })();

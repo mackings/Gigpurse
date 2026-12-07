@@ -20,12 +20,23 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { formatMoney } from "@/lib/utils";
-import { MapPin, Star, Pencil, XCircle, Trash2, Loader2, Check, UserRound, HandCoins, BookmarkPlus, BookmarkMinus } from "lucide-react";
+import MoneyTimeline, { jobTimeline } from "@/components/payments/MoneyTimeline";
+import { formatMoney, JOB_STATUS_LABELS } from "@/lib/utils";
+import { usePricing } from "@/hooks/use-pricing";
+import { payWithPopup } from "@/lib/payment-popup";
+import { hirePaymentURL, hireErrorMessage } from "@/lib/hire-payment";
+import { MapPin, Star, Pencil, XCircle, Trash2, Loader2, Lock, UserRound, FileText, BookmarkPlus, BookmarkMinus } from "lucide-react";
 import { toast } from "sonner";
 
-function ApplicantRow({ app, jobStatus, contractId, onAccept, isAccepting, onShortlist, onUnshortlist, isTogglingShortlist }) {
+const APP_LABEL = {
+  accepted_pending_payment: "Picked, awaiting your payment",
+  accepted: "Hired",
+  rejected: "Not selected",
+};
+
+function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlist, onUnshortlist, isTogglingShortlist }) {
   const a = app.applicant;
+  const { clientRate } = usePricing();
   return (
     <div className="p-4 rounded-xl border border-border bg-card space-y-3">
       <div className="flex items-start gap-3">
@@ -35,7 +46,11 @@ function ApplicantRow({ app, jobStatus, contractId, onAccept, isAccepting, onSho
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className="font-medium text-foreground truncate">{a?.name || "Musician"}</p>
-            <StatusBadge status={app.status} />
+            <StatusBadge
+              status={app.status === "accepted_pending_payment" ? "pending" : app.status}
+              label={APP_LABEL[app.status]}
+              className="normal-case"
+            />
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-xs text-muted-foreground">
             {a?.review_count > 0 && (
@@ -69,7 +84,9 @@ function ApplicantRow({ app, jobStatus, contractId, onAccept, isAccepting, onSho
       )}
 
       <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
-        <span className="text-sm font-semibold text-foreground">Bid: {formatMoney(app.price_bid)}</span>
+        <span className="text-sm text-muted-foreground">
+          Bid <span className="text-base font-semibold text-foreground tabular-nums">{formatMoney(app.price_bid)}</span>
+        </span>
         <div className="flex items-center gap-2 flex-wrap">
           <Button asChild size="sm" variant="outline" className="gap-1.5">
             <Link href={`/talent/${app.musician_id}`}>
@@ -90,16 +107,45 @@ function ApplicantRow({ app, jobStatus, contractId, onAccept, isAccepting, onSho
             </Button>
           )}
           {(app.status === "pending" || app.status === "shortlisted") && jobStatus === "open" && (
-            <Button size="sm" disabled={isAccepting} onClick={() => onAccept(app.id)} className="gap-1.5">
-              {isAccepting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-              Accept
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" disabled={isHiring} className="gap-1.5">
+                  {isHiring ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                  Hire &amp; pay
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Hire {a?.name || "this musician"}?</AlertDialogTitle>
+                  <AlertDialogDescription asChild>
+                    <div className="space-y-2">
+                      <p>
+                        You&apos;ll pay {formatMoney(app.price_bid * (1 + clientRate))} into escrow now: their bid of{" "}
+                        {formatMoney(app.price_bid)} plus GigPurse&apos;s {Math.round(clientRate * 100)}% fee. PayPetal may add a
+                        processing fee at checkout.
+                      </p>
+                      <p>
+                        The money stays in escrow until you release it. The hire is confirmed once you&apos;ve paid; until then
+                        you can cancel it and pick someone else.
+                      </p>
+                    </div>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Not yet</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => onHire(app)} className="gap-1.5">
+                    <Lock className="w-3.5 h-3.5" />
+                    Continue to payment
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
-          {app.status === "accepted" && contractId && (
-            <Button asChild size="sm" className="gap-1.5">
-              <Link href={`/contracts/${contractId}?propose=1`}>
-                <HandCoins className="w-3.5 h-3.5" />
-                Propose milestone
+          {(app.status === "accepted" || app.status === "accepted_pending_payment") && contractId && (
+            <Button asChild size="sm" variant={app.status === "accepted" ? "default" : "outline"} className="gap-1.5">
+              <Link href={`/contracts/${contractId}`}>
+                <FileText className="w-3.5 h-3.5" />
+                Open contract
               </Link>
             </Button>
           )}
@@ -112,7 +158,8 @@ function ApplicantRow({ app, jobStatus, contractId, onAccept, isAccepting, onSho
 export default function ApplicantsPanel({ job, open, onOpenChange }) {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
-  const [acceptingId, setAcceptingId] = useState(null);
+  const [hiringId, setHiringId] = useState(null);
+  const [hireBusy, setHireBusy] = useState(null); // "pay" | "cancel"
   const [isClosing, setIsClosing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingShortlistId, setTogglingShortlistId] = useState(null);
@@ -124,45 +171,77 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
     enabled: open,
   });
 
-  // The application record itself doesn't carry a contract_id, so once
-  // someone's accepted, look their contract up by matching this job +
-  // musician against the client's contracts — covers applications accepted
-  // before this "propose a milestone" shortcut existed too.
+  // The job carries its current hire's contract. Hires from before it did
+  // are found by matching this job and musician against the client's
+  // contracts.
   const { data: contracts } = useQuery({
     queryKey: ["contracts"],
     queryFn: () => apiGet("/contracts"),
-    enabled: open && applications?.some((a) => a.status === "accepted"),
+    enabled: open && !job.contract_id && applications?.some((a) => a.status === "accepted"),
   });
   const contractIdByMusician = {};
   for (const c of contracts || []) {
     if (c.job_id === job.id) contractIdByMusician[c.musician_id] = c.id;
   }
+  if (job.contract_id && job.musician_id) contractIdByMusician[job.musician_id] = job.contract_id;
+  const picked = applications?.find((a) => a.status === "accepted_pending_payment");
+  const timeline = jobTimeline(job.status);
+  const editable = job.status === "open" || job.status === "pending_funding";
+  const deletable = job.status === "pending_funding" || (job.status === "open" && !applications?.length);
 
   const shortlistedCount = applications?.filter((a) => a.status === "shortlisted").length || 0;
   const visibleApplications = tab === "shortlisted" ? applications?.filter((a) => a.status === "shortlisted") : applications;
 
-  async function accept(applicationId) {
-    setAcceptingId(applicationId);
+  function refreshAll() {
+    queryClient.invalidateQueries({ queryKey: ["job-applications", job.id] });
+    queryClient.invalidateQueries({ queryKey: ["client-jobs"] });
+    queryClient.invalidateQueries({ queryKey: ["contracts"] });
+  }
+
+  // Hiring makes the contract and its first payment at the talent's bid,
+  // then goes straight to PayPetal's checkout. If paying fails, the hire is
+  // kept and can be paid or cancelled from here or the contract.
+  async function hire(app) {
+    setHiringId(app.id);
+    let stage = "hire";
     try {
-      // Hiring is free and immediate — no payment happens here. Every
-      // payment from here on is its own milestone, proposed on the
-      // resulting contract (PayPetal can't partially release one upfront
-      // payment, so there's no "pay once at hire time" option anymore).
-      await apiPost("/jobs/applications/accept", { application_id: applicationId });
-      toast.success("Hired! Propose a milestone to start paying for the work.");
-      queryClient.invalidateQueries({ queryKey: ["job-applications", job.id] });
-      queryClient.invalidateQueries({ queryKey: ["client-jobs"] });
-      queryClient.invalidateQueries({ queryKey: ["contracts"] });
+      await payWithPopup(
+        async () => {
+          const contract = await apiPost("/jobs/applications/accept", { application_id: app.id });
+          refreshAll();
+          stage = "pay";
+          return hirePaymentURL(contract);
+        },
+        { onClose: refreshAll }
+      );
     } catch (err) {
-      if (err.code === "payment_required") {
-        toast.error("You have a dispute settlement waiting to be paid — check your contracts and fund it before hiring.");
-      } else if (err.code === "payout_account_required") {
-        toast.error("Add a payout account before hiring — it's what any future dispute refund would be paid back to.");
-      } else {
-        toast.error(err.message);
-      }
+      toast.error(hireErrorMessage(err, stage));
     } finally {
-      setAcceptingId(null);
+      setHiringId(null);
+    }
+  }
+
+  async function payPicked() {
+    setHireBusy("pay");
+    try {
+      await payWithPopup(() => hirePaymentURL(job.contract_id), { onClose: refreshAll });
+    } catch (err) {
+      toast.error(hireErrorMessage(err, "pay"));
+    } finally {
+      setHireBusy(null);
+    }
+  }
+
+  async function cancelHire() {
+    setHireBusy("cancel");
+    try {
+      await apiPost("/jobs/hire/cancel", { job_id: job.id });
+      toast.success("Hire cancelled. Your gig is back on the board.");
+      refreshAll();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setHireBusy(null);
     }
   }
 
@@ -208,7 +287,7 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
     setIsDeleting(true);
     try {
       await apiDelete("/jobs", { job_id: job.id });
-      toast.success("Draft gig deleted.");
+      toast.success("Gig deleted.");
       queryClient.invalidateQueries({ queryKey: ["client-jobs"] });
       onOpenChange(false);
     } catch (err) {
@@ -227,21 +306,26 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
             <SheetDescription className="sr-only">Job details and applicants</SheetDescription>
           </SheetHeader>
           <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5">
-            <div className="rounded-xl border border-border p-4 space-y-2">
+            <div className="rounded-xl border border-border p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <StatusBadge status={job.status} />
-                <span className="font-semibold text-foreground">{formatMoney(job.budget)}</span>
+                <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} className="normal-case" />
+                <span className="text-sm text-muted-foreground">
+                  Budget <span className="font-semibold text-foreground tabular-nums">{formatMoney(job.budget)}</span>
+                </span>
               </div>
+              <MoneyTimeline {...timeline} />
               <p className="text-sm text-muted-foreground flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5" />
                 {job.location}
               </p>
               <p className="text-sm text-foreground line-clamp-3">{job.description}</p>
-              <div className="flex gap-2 pt-1">
-                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
-                  <Pencil className="w-3.5 h-3.5" />
-                  Edit gig
-                </Button>
+              <div className="flex gap-2 pt-1 flex-wrap">
+                {editable && (
+                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
+                    <Pencil className="w-3.5 h-3.5" />
+                    Edit gig
+                  </Button>
+                )}
                 {job.status === "open" && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
@@ -268,7 +352,7 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
                     </AlertDialogContent>
                   </AlertDialog>
                 )}
-                {job.status === "pending_funding" && (
+                {deletable && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive">
@@ -278,9 +362,9 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>Delete this draft gig?</AlertDialogTitle>
+                        <AlertDialogTitle>Delete this gig?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          It was never published, so this removes it for good — there&apos;s nothing to undo.
+                          Nobody has applied yet, so this removes it for good. It can&apos;t be undone.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -295,6 +379,47 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
                 )}
               </div>
             </div>
+
+            {job.status === "pending_hire_funding" && (
+              <div className="rounded-xl border border-primary/40 bg-primary/5 p-4 space-y-3">
+                <div>
+                  <p className="font-semibold text-foreground">
+                    You picked {picked?.applicant?.name || "a musician"}. Pay to confirm the hire.
+                  </p>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    {picked ? `Their bid is ${formatMoney(picked.price_bid)}. ` : ""}The money stays in escrow until you release
+                    it. Other applicants are told the gig is filled only once you&apos;ve paid.
+                  </p>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <Button size="sm" onClick={payPicked} disabled={!!hireBusy} className="gap-1.5">
+                    {hireBusy === "pay" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                    Pay now
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button size="sm" variant="outline" disabled={!!hireBusy} className="gap-1.5">
+                        {hireBusy === "cancel" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                        Cancel hire
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Cancel this hire?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Nothing has been paid, so the gig goes back on the board and you can pick someone else. If a payment
+                          you started goes through afterwards, it&apos;s refunded automatically.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Keep the hire</AlertDialogCancel>
+                        <AlertDialogAction onClick={cancelHire}>Cancel hire</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -332,8 +457,8 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
                       app={app}
                       jobStatus={job.status}
                       contractId={contractIdByMusician[app.musician_id]}
-                      onAccept={accept}
-                      isAccepting={acceptingId === app.id}
+                      onHire={hire}
+                      isHiring={hiringId === app.id}
                       onShortlist={shortlist}
                       onUnshortlist={unshortlist}
                       isTogglingShortlist={togglingShortlistId === app.id}

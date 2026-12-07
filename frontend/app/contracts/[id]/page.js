@@ -25,7 +25,9 @@ import CreateMilestonesModal from "@/components/milestones/CreateMilestonesModal
 import DisputeModal from "@/components/disputes/DisputeModal";
 import ReviewFormModal from "@/components/reviews/ReviewFormModal";
 import { formatMoney } from "@/lib/utils";
-import { ArrowLeft, Ban, Loader2, MessageCircle, Plus, ShieldAlert } from "lucide-react";
+import { payWithPopup } from "@/lib/payment-popup";
+import { hireErrorMessage } from "@/lib/hire-payment";
+import { ArrowLeft, Ban, Hourglass, Loader2, Lock, MessageCircle, Plus, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 
 export default function ContractDetailPage() {
@@ -36,6 +38,7 @@ export default function ContractDetailPage() {
   const queryClient = useQueryClient();
   const [isCompleting, setIsCompleting] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
   // Captured once at mount, independent of `searchParams` — the page's own
   // loading gate below delays CreateMilestonesModal's actual mount until
   // after the contract/user data resolves, by which point the cleanup
@@ -64,6 +67,22 @@ export default function ContractDetailPage() {
   // Completing a contract doesn't move money, so it waits until nothing paid
   // is still held in escrow (the backend enforces the same rule).
   const heldMilestone = milestones.find((m) => ["funded", "disputed", "releasing", "refunding"].includes(m.status));
+  // A hire isn't confirmed until its first payment is in escrow.
+  const unpaidHire = milestones.find((m) => m.confirms_hire && m.status === "accepted");
+
+  async function handlePayHire() {
+    setIsPaying(true);
+    try {
+      await payWithPopup(
+        async () => (await fund(unpaidHire))?.payment_url,
+        { onClose: () => refresh(unpaidHire) }
+      );
+    } catch (err) {
+      toast.error(hireErrorMessage(err, "pay"));
+    } finally {
+      setIsPaying(false);
+    }
+  }
 
   async function handleComplete() {
     setIsCompleting(true);
@@ -82,7 +101,13 @@ export default function ContractDetailPage() {
     setIsEnding(true);
     try {
       const result = await apiPost("/contracts/end", { contract_id: id });
-      toast.success(result.status === "disputed" ? "Contract ended — a dispute has been opened for the funded milestone(s)." : "Contract ended.");
+      toast.success(
+        result.status === "disputed"
+          ? "Contract ended — a dispute has been opened for the funded milestone(s)."
+          : unpaidHire
+            ? "Hire cancelled. Nothing was paid."
+            : "Contract ended."
+      );
       queryClient.invalidateQueries({ queryKey: ["contracts", "detail", id] });
       queryClient.invalidateQueries({ queryKey: ["milestones", id] });
     } catch (err) {
@@ -140,7 +165,7 @@ export default function ContractDetailPage() {
                 Message
               </Button>
             </Link>
-            {role === "client" && contract.status === "active" && (
+            {role === "client" && contract.status === "active" && !unpaidHire && (
               <Button size="sm" disabled={isCompleting || !!heldMilestone} onClick={handleComplete} className="gap-1.5">
                 {isCompleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Mark complete
@@ -151,22 +176,22 @@ export default function ContractDetailPage() {
                 <AlertDialogTrigger asChild>
                   <Button size="sm" variant="outline" disabled={isEnding} className="gap-1.5 text-muted-foreground hover:text-destructive">
                     <Ban className="w-3.5 h-3.5" />
-                    End contract
+                    {unpaidHire ? "Cancel hire" : "End contract"}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>End this contract?</AlertDialogTitle>
+                    <AlertDialogTitle>{unpaidHire ? "Cancel this hire?" : "End this contract?"}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      The other party will be notified. If any milestone is currently funded, this opens a dispute instead of
-                      ending it outright — a moderator will decide how that money gets settled. Any milestone that&apos;s
-                      only been accepted (not yet funded) is cancelled with no dispute.
+                      {unpaidHire
+                        ? "Nothing has been paid yet, so this simply calls the hire off and the other party is told. If it came from a gig, the gig goes back on the board."
+                        : "The other party will be notified. If any payment is in escrow, this opens a dispute instead of ending it outright, and a moderator decides how that money is settled. Payments not made yet are cancelled with no dispute."}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Never mind</AlertDialogCancel>
                     <AlertDialogAction onClick={handleEndContract} className="gap-1.5">
-                      End contract
+                      {unpaidHire ? "Cancel hire" : "End contract"}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -179,6 +204,7 @@ export default function ContractDetailPage() {
                 trigger={<Button size="sm" variant="outline">Leave a review</Button>}
               />
             )}
+{!unpaidHire && (
             <DisputeModal
               contractId={contract.id}
               onOpened={() => queryClient.invalidateQueries({ queryKey: ["milestones", id] })}
@@ -189,6 +215,7 @@ export default function ContractDetailPage() {
                 </Button>
               }
             />
+            )}
           </div>
           {role === "client" && contract.status === "active" && heldMilestone && (
             <p className="text-xs text-muted-foreground mt-3">
@@ -204,15 +231,39 @@ export default function ContractDetailPage() {
           )}
         </div>
 
+        {unpaidHire && contract.status === "active" && (
+          <div className="rounded-2xl border border-primary/40 bg-primary/5 p-5 flex items-start gap-4 flex-wrap">
+            <span className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+              {role === "client" ? <Lock className="w-5 h-5" /> : <Hourglass className="w-5 h-5" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-foreground">
+                {role === "client" ? "Pay to confirm this hire" : "Waiting for the client to pay"}
+              </p>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                {role === "client"
+                  ? `The talent starts once ${formatMoney(unpaidHire.amount)} is in escrow. It stays there until you release it, and you can cancel the hire any time before paying.`
+                  : "Don't start work yet. We'll tell you as soon as the client's payment is in escrow."}
+              </p>
+            </div>
+            {role === "client" && (
+              <Button onClick={handlePayHire} disabled={isPaying} className="gap-1.5 shrink-0">
+                {isPaying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+                Pay now
+              </Button>
+            )}
+          </div>
+        )}
+
         <div className="bg-card rounded-2xl border border-border p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-foreground">Milestones & escrow</h2>
+            <h2 className="font-semibold text-foreground">Payments</h2>
             {role === "client" && (
               <CreateMilestonesModal
                 trigger={
                   <Button size="sm" variant="outline" className="gap-1.5">
                     <Plus className="w-3.5 h-3.5" />
-                    Propose milestone
+                    Add a payment
                   </Button>
                 }
                 onCreate={propose}
@@ -236,8 +287,8 @@ export default function ContractDetailPage() {
           />
           <p className="text-xs text-muted-foreground mt-4">
             {role === "client"
-              ? "Propose a milestone for the talent to accept, reject, or counter. Once accepted, fund escrow and release it as work is completed."
-              : "The client proposes each milestone. You can accept, reject, or counter their offer."}
+              ? "Add a payment for more work: the talent accepts, declines or counters it, then you pay it into escrow and release it when the work is done."
+              : "The client proposes each extra payment. You can accept, decline or counter it. Money is only released to your bank by the client, or by a moderator in a dispute."}
           </p>
         </div>
       </div>

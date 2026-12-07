@@ -124,19 +124,16 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 		"project_type":     "one_time",
 		"skills":           []string{"Guitar", "Session recording"},
 	}, http.StatusCreated, &job)
-	if job.Status != "pending_funding" {
-		t.Fatalf("expected new job to start pending_funding, got %q", job.Status)
+	if job.Status != "open" {
+		t.Fatalf("expected a new job to go live straight away, got %q", job.Status)
 	}
 
-	// A job stays invisible to talent until it's published — no money moves
-	// here anymore (PayPetal needs both parties to create an agreement, and
-	// no musician is known yet); real payment happens at hire time below.
-	var fundedJob domain.Job
-	client.post("/jobs/fund", clientToken, map[string]any{"job_id": job.ID}, http.StatusOK, &fundedJob)
-	if fundedJob.Status != "open" || fundedJob.EscrowFunded {
-		t.Fatalf("expected job to be open and not yet escrow-funded after publishing, got %#v", fundedJob)
+	// Older frontends still publish after posting: that's a no-op now.
+	var publishedJob domain.Job
+	client.post("/jobs/fund", clientToken, map[string]any{"job_id": job.ID}, http.StatusOK, &publishedJob)
+	if publishedJob.Status != "open" {
+		t.Fatalf("expected publishing a live job to leave it open, got %#v", publishedJob)
 	}
-	job = fundedJob
 
 	client.get("/jobs?id="+job.ID, clientToken, http.StatusOK, nil)
 	client.get("/jobs?status=open&genre=Afrobeats&sort_by=budget&max_applications=5", musicianToken, http.StatusOK, nil)
@@ -205,8 +202,7 @@ func TestSimulateClientMusicianAPIFlow(t *testing.T) {
 		"bank_code": "000", "bank_name": "Fake Test Bank", "account_number": "0000000000",
 	}, http.StatusOK, nil)
 
-	// Accepting hires immediately, at no cost — every payment happens
-	// through milestones proposed on the resulting contract.
+	// Accepting makes the contract and its first payment, ready to pay.
 	var hireResult domain.Contract
 	client.post("/jobs/applications/accept", clientToken, map[string]any{"application_id": application.ID}, http.StatusOK, &hireResult)
 	if hireResult.ID == "" {
@@ -694,6 +690,7 @@ func newTestAppSharing(store testStore) *testApp {
 	adminUsecase := &memoryAdminUsecase{users: userRepo, jobs: jobRepo, chats: chatRepo, contracts: contractRepo, disputes: disputeRepo, milestones: milestoneRepo, escrow: escrowRepo, jobUsecase: jobUsecase}
 	codes := memory.NewEscrowCodeRepository()
 	milestoneUsecase := usecase.NewMilestoneUsecase(milestoneRepo, contractRepo, walletRepo, notifRepo, chatRepo, hub, paypetalFake, userRepo, escrowRepo, testFrontendBaseURL, codes)
+	milestoneUsecase.OnHirePaid(jobUsecase.ConfirmHire)
 	walletUsecase := usecase.NewWalletUsecase(walletRepo, userRepo, escrowRepo, jobRepo, milestoneRepo, jobUsecase, milestoneUsecase)
 	disputeUsecase := usecase.NewDisputeUsecase(disputeRepo, contractRepo, notifRepo, chatRepo, userRepo, jobRepo, walletRepo, milestoneUsecase, paypetalFake, escrowRepo)
 	payoutAccountUsecase := usecase.NewPayoutAccountUsecase(paypetalFake, userRepo, contractRepo, milestoneRepo, notifRepo)
@@ -1271,6 +1268,19 @@ func (r *memoryContractRepo) GetByJobID(ctx context.Context, jobID string) (*dom
 		}
 	}
 	return nil, errors.New("contract not found")
+}
+
+func (r *memoryContractRepo) MarkHireConfirmed(ctx context.Context, id string, at time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	c, ok := r.contracts[id]
+	if !ok || c.HireConfirmedAt != nil {
+		return false, nil
+	}
+	cp := *c
+	cp.HireConfirmedAt = &at
+	r.contracts[id] = &cp
+	return true, nil
 }
 
 func (r *memoryContractRepo) Update(ctx context.Context, contract *domain.Contract) error {

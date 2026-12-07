@@ -569,7 +569,14 @@ func (u *adminUsecase) GetJobDetail(ctx context.Context, jobID string) (*domain.
 	// No contract yet is the common, non-error case (job still open, or
 	// nobody's been hired) — every other lookup below is best-effort once
 	// we know a contract actually exists.
-	contract, err := u.contractRepo.GetByJobID(ctx, jobID)
+	// A job can have had more than one hire if one was called off before
+	// it was paid; ContractID is the current one.
+	var contract *domain.Contract
+	if job.ContractID != "" {
+		contract, err = u.contractRepo.GetByID(ctx, job.ContractID)
+	} else {
+		contract, err = u.contractRepo.GetByJobID(ctx, jobID)
+	}
 	if err != nil || contract == nil {
 		return detail, nil
 	}

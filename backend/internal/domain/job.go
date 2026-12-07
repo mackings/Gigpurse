@@ -14,22 +14,21 @@ type Job struct {
 	Instrument  string  `json:"instrument" bson:"instrument"`
 	Genre       string  `json:"genre" bson:"genre"`
 	Location    string  `json:"location" bson:"location"`
-	Status      string  `json:"status" bson:"status"` // "pending_funding", "open", "pending_hire_funding", "active", "completed", "disputed", "closed"
-	MusicianID  string  `json:"musician_id,omitempty" bson:"musician_id,omitempty"`
+	// Status: "open" (taking applications), "pending_hire_funding" (someone
+	// was picked and the client is paying), "active" (paid, work under way),
+	// "completed", "disputed" or "closed". "pending_funding" is an
+	// unpublished draft from before gigs went live when posted.
+	Status     string `json:"status" bson:"status"`
+	MusicianID string `json:"musician_id,omitempty" bson:"musician_id,omitempty"`
 
 	ExperienceLevel string   `json:"experience_level,omitempty" bson:"experience_level,omitempty"` // "entry", "intermediate", "expert"
 	Duration        string   `json:"duration,omitempty" bson:"duration,omitempty"`                 // "less_than_1_week", "1_to_2_weeks", "1_to_4_weeks", "1_to_3_months", "3_plus_months"
 	ProjectType     string   `json:"project_type,omitempty" bson:"project_type,omitempty"`         // "one_time", "ongoing"
 	Skills          []string `json:"skills,omitempty" bson:"skills,omitempty"`
 
-	// Legacy fields from when job hires paid the full budget upfront via one
-	// PayPetal escrow agreement, before that moved to per-milestone
-	// payment (see jobUsecase.AcceptApplication) — PayPetal has no way to
-	// partially release one agreement, so incremental payment needs each
-	// milestone to be its own. Nothing sets or acts on these anymore.
-	EscrowFunded    bool    `json:"escrow_funded" bson:"escrow_funded"`
-	EscrowAmount    float64 `json:"escrow_amount,omitempty" bson:"escrow_amount,omitempty"`
-	EscrowReference string  `json:"-" bson:"escrow_reference,omitempty"`
+	// ContractID is the contract made when the client hired someone, whether
+	// or not its first payment has been made yet.
+	ContractID string `json:"contract_id,omitempty" bson:"contract_id,omitempty"`
 
 	CreatedAt time.Time `json:"created_at" bson:"created_at"`
 	UpdatedAt time.Time `json:"updated_at" bson:"updated_at"`
@@ -72,7 +71,9 @@ type JobApplication struct {
 	MusicianID string  `json:"musician_id" bson:"musician_id"`
 	Proposal   string  `json:"proposal" bson:"proposal"`
 	PriceBid   float64 `json:"price_bid" bson:"price_bid"`
-	Status     string  `json:"status" bson:"status"` // "pending", "shortlisted", "accepted_pending_payment", "accepted", "rejected"
+	// Status: "pending", "shortlisted", "accepted_pending_payment" (picked,
+	// and the client is paying), "accepted" (paid and hired) or "rejected".
+	Status string `json:"status" bson:"status"`
 	// Snapshotted at application time (not a live reference) so the record
 	// stays accurate even if the musician later edits/reorders/deletes
 	// portfolio items — matches how job-detail "client info" is a snapshot,
@@ -146,7 +147,9 @@ type JobUsecase interface {
 	UpdateJob(ctx context.Context, clientID, jobID string, input JobPostInput) (*Job, error)
 	CloseJob(ctx context.Context, clientID, jobID string) (*Job, error)
 	DeleteJob(ctx context.Context, clientID, jobID string) error
-	FundEscrow(ctx context.Context, clientID, jobID string) (*Job, error)
+	// PublishJob puts a draft from before gigs went live when posted onto
+	// the board.
+	PublishJob(ctx context.Context, clientID, jobID string) (*Job, error)
 	GetJob(ctx context.Context, id string) (*Job, error)
 	ListJobs(ctx context.Context, filter JobFilter) ([]*Job, error)
 	RecommendedJobs(ctx context.Context, musicianID string, limit int, extra JobFilter) ([]*Job, error)
@@ -163,11 +166,17 @@ type JobUsecase interface {
 	ShortlistApplication(ctx context.Context, clientID, applicationID string) (*JobApplication, error)
 	UnshortlistApplication(ctx context.Context, clientID, applicationID string) (*JobApplication, error)
 
-	// AcceptApplication hires the applicant immediately, at no cost — every
-	// payment happens through milestones proposed afterward, since PayPetal
-	// can't partially release one upfront payment. Creates the Contract
-	// synchronously; no payment URL, no polling, no webhook involved.
+	// AcceptApplication picks an applicant: it makes the contract and its
+	// first payment, agreed at their bid, for the client to pay straight away.
+	// The hire is confirmed once that payment is in escrow (ConfirmHire).
 	AcceptApplication(ctx context.Context, clientID, applicationID string) (*Contract, error)
+	// ConfirmHire runs when a contract's first payment is in escrow: the job
+	// goes active, the talent is told they're hired and the other applicants
+	// that it's filled. Safe to call more than once.
+	ConfirmHire(ctx context.Context, contract *Contract)
+	// CancelHire backs out of a hire the client hasn't paid for yet, and puts
+	// the job back on the board.
+	CancelHire(ctx context.Context, clientID, jobID string) (*Job, error)
 
 	SaveJob(ctx context.Context, musicianID, jobID string) error
 	UnsaveJob(ctx context.Context, musicianID, jobID string) error

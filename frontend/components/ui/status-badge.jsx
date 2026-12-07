@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 const STATUS_STYLES = {
   open: "bg-status-info/10 text-status-info",
   pending_funding: "bg-status-warning/10 text-status-warning",
+  pending_hire_funding: "bg-primary/10 text-primary",
+  accepted_pending_payment: "bg-primary/10 text-primary",
   pending: "bg-status-warning/10 text-status-warning",
   shortlisted: "bg-status-accent/10 text-status-accent",
   proposed: "bg-status-warning/10 text-status-warning",

@@ -3,6 +3,7 @@ package mongodb
 import (
 	"context"
 	"errors"
+	"time"
 
 	"gigpurse/internal/domain"
 
@@ -54,6 +55,16 @@ func (r *contractRepository) GetByJobID(ctx context.Context, jobID string) (*dom
 		return nil, err
 	}
 	return &contract, nil
+}
+
+func (r *contractRepository) MarkHireConfirmed(ctx context.Context, id string, at time.Time) (bool, error) {
+	res, err := r.collection.UpdateOne(ctx,
+		bson.M{"_id": id, "hire_confirmed_at": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"hire_confirmed_at": at}})
+	if err != nil {
+		return false, err
+	}
+	return res.ModifiedCount == 1, nil
 }
 
 func (r *contractRepository) Update(ctx context.Context, contract *domain.Contract) error {

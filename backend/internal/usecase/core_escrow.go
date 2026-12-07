@@ -229,6 +229,11 @@ func (u *milestoneUsecase) finalizeCore(ctx context.Context, a *domain.EscrowAgr
 		if a.Intent == domain.IntentRefund {
 			return nil, ErrPaymentRefunded
 		}
+		// Finishes a hire whose confirmation was cut short. ConfirmHire does
+		// nothing a second time.
+		if m.Status == "funded" {
+			u.hireConfirmed(ctx, m)
+		}
 		return m, nil
 	}
 
@@ -308,8 +313,10 @@ func (u *milestoneUsecase) finalizeCore(ctx context.Context, a *domain.EscrowAgr
 			u.notify(ctx, a.InitiatorUserID, "Your payment is being refunded",
 				fmt.Sprintf("'%s' was cancelled or already paid for, so your %s is going back to your bank account.", m.Title, formatNaira(a.RefundTotal())), a.ContractID)
 		default:
-			u.notify(ctx, a.CounterpartyUserID, "Escrow funded",
-				fmt.Sprintf("Escrow funded for milestone '%s' (%s).", m.Title, formatNaira(m.Amount)), a.ContractID)
+			if !u.hireConfirmed(ctx, m) {
+				u.notify(ctx, a.CounterpartyUserID, "Escrow funded",
+					fmt.Sprintf("Escrow funded for milestone '%s' (%s).", m.Title, formatNaira(m.Amount)), a.ContractID)
+			}
 		}
 	}
 	if a.Intent != "" {

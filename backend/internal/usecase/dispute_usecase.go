@@ -179,6 +179,12 @@ func (u *disputeUsecase) EndContract(ctx context.Context, userID, contractID str
 	if err := u.contractRepo.Update(ctx, contract); err != nil {
 		return nil, fmt.Errorf("failed to update contract: %w", err)
 	}
+	// A hire ended before its first payment puts the gig back on the board.
+	appStatus := "pending"
+	if userID == contract.MusicianID {
+		appStatus = "rejected"
+	}
+	reopenUnpaidHire(ctx, u.jobRepo, contract, appStatus)
 	u.notify(ctx, u.otherParty(contract, userID), "Contract ended",
 		fmt.Sprintf("%s ended the contract '%s'.", ender, contract.Title), "/contracts/"+contractID)
 	_ = counterpart
@@ -217,6 +223,9 @@ func (u *disputeUsecase) CancelMilestone(ctx context.Context, userID, contractID
 
 	switch milestone.Status {
 	case "accepted":
+		if milestone.ID == contract.HireMilestoneID && contract.HireConfirmedAt == nil {
+			return nil, errors.New("this is the payment that confirms the hire — end the contract instead to call the hire off")
+		}
 		if err := u.milestoneUsecase.CancelAccepted(ctx, milestone.ID); err != nil {
 			return nil, err
 		}

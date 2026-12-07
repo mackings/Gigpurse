@@ -12,6 +12,8 @@ import IconBadge from "@/components/ui/icon-badge";
 import CounterOfferModal from "@/components/booking/CounterOfferModal";
 import BookingModal from "@/components/booking/BookingModal";
 import { formatMoney } from "@/lib/utils";
+import { payWithPopup } from "@/lib/payment-popup";
+import { hirePaymentURL, hireErrorMessage } from "@/lib/hire-payment";
 import { ChevronDown, ChevronUp, Check, X, RefreshCw, MapPin, Calendar, CalendarPlus, Handshake, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -63,6 +65,33 @@ export default function BookingRequestPanel({ otherUserId, bookingId }) {
   if (!user) return null;
 
   const isProposer = request.proposed_by === user.id;
+  const isClient = user.id === request.client_id;
+
+  // The client accepting a counter-offer goes straight to paying it; the
+  // talent accepting leaves the client to pay.
+  async function acceptBooking() {
+    setPendingAction("accept");
+    let stage = "hire";
+    try {
+      if (!isClient) {
+        await accept();
+        toast.success("Booking accepted. We've asked the client to pay, and we'll tell you when it's in escrow.");
+        return;
+      }
+      await payWithPopup(
+        async () => {
+          const accepted = await accept();
+          stage = "pay";
+          return hirePaymentURL(accepted.contract_id);
+        },
+        { onClose: () => queryClient.invalidateQueries({ queryKey: ["direct-hires"] }) }
+      );
+    } catch (err) {
+      toast.error(hireErrorMessage(err, stage));
+    } finally {
+      setPendingAction(null);
+    }
+  }
   const canRespond = request.status === "pending" && !isProposer;
 
   async function run(action, name, successMsg) {
@@ -114,12 +143,16 @@ export default function BookingRequestPanel({ otherUserId, bookingId }) {
               <p className="text-lg font-semibold text-foreground mt-2">{formatMoney(request.price)}</p>
               {request.status === "pending" && (
                 <p className="text-xs text-muted-foreground mt-1">
-                  {isProposer ? "Waiting for their response." : "They made this offer — accept, decline, or counter."}
+                  {isProposer
+                    ? "Waiting for their response."
+                    : isClient
+                      ? "They made this offer. Accepting takes you to payment; the money stays in escrow until you release it."
+                      : "They made this offer. Once you accept, the client pays into escrow before you start."}
                 </p>
               )}
               {request.status === "accepted" && request.contract_id && (
                 <Link href={`/contracts/${request.contract_id}`} className="text-xs text-primary hover:underline mt-1 inline-block">
-                  View contract →
+                  {isClient ? "View contract and payment →" : "View contract →"}
                 </Link>
               )}
             </div>
@@ -150,11 +183,11 @@ export default function BookingRequestPanel({ otherUserId, bookingId }) {
               <Button
                 size="sm"
                 disabled={!!pendingAction}
-                onClick={() => run(accept, "accept", "Booking accepted — a contract was created.")}
+                onClick={acceptBooking}
                 className="gap-1.5"
               >
                 {pendingAction === "accept" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                Accept
+                {isClient ? "Accept & pay" : "Accept"}
               </Button>
             </div>
           )}

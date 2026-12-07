@@ -213,8 +213,6 @@ func main() {
 	log.Printf("[SUCCESS] Job Created: ID=%s, Title=%s, Status=%s, Budget=$%.2f", job.ID, job.Title, job.Status, job.Budget)
 
 	depositWallet(clientUser, 1000.00)
-	job = fundEscrow(clientUser, job.ID)
-	log.Printf("[SUCCESS] Escrow Funded: Status=%s, EscrowFunded=%v, EscrowAmount=$%.2f", job.Status, job.EscrowFunded, job.EscrowAmount)
 
 	// ------------------------------------------------------------------
 	// STEP 6: BROWSE JOBS
@@ -797,28 +795,6 @@ func depositWallet(tc *TestClient, amount float64) {
 		out, _ := io.ReadAll(resp.Body)
 		log.Fatalf("wallet deposit failed: status=%d, body=%s", resp.StatusCode, string(out))
 	}
-}
-
-// fundEscrow funds a job's escrow from the client's wallet balance — a job
-// stays invisible to talent (status "pending_funding") until this runs.
-func fundEscrow(tc *TestClient, jobID string) domain.Job {
-	body := map[string]interface{}{"job_id": jobID}
-	b, _ := json.Marshal(body)
-	req, _ := http.NewRequest(http.MethodPost, serverAddr+"/jobs/fund", bytes.NewBuffer(b))
-	req.Header.Set("Authorization", "Bearer "+tc.token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := tc.client.Do(req)
-	if err != nil {
-		log.Fatalf("fund escrow failed: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		out, _ := io.ReadAll(resp.Body)
-		log.Fatalf("fund escrow failed: status=%d, body=%s", resp.StatusCode, string(out))
-	}
-	var job domain.Job
-	_ = json.NewDecoder(resp.Body).Decode(&job)
-	return job
 }
 
 func getJob(tc *TestClient, id string) domain.Job {

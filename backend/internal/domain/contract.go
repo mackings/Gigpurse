@@ -26,6 +26,11 @@ type Contract struct {
 	// legacy prepaid-in-full contract apart from a normal one, where all
 	// payment happens through milestones.
 	EscrowReference string `json:"escrow_reference,omitempty" bson:"escrow_reference,omitempty"`
+	// HireMilestoneID is the payment agreed when the talent was hired or the
+	// booking accepted. The hire is confirmed once it's in escrow.
+	HireMilestoneID string `json:"hire_milestone_id,omitempty" bson:"hire_milestone_id,omitempty"`
+	// HireConfirmedAt is when that payment was found in escrow.
+	HireConfirmedAt *time.Time `json:"hire_confirmed_at,omitempty" bson:"hire_confirmed_at,omitempty"`
 }
 
 // NegotiationEntry records one offer in a DirectHireRequest's back-and-forth
@@ -64,6 +69,9 @@ type ContractRepository interface {
 	GetByID(ctx context.Context, id string) (*Contract, error)
 	GetByJobID(ctx context.Context, jobID string) (*Contract, error)
 	Update(ctx context.Context, contract *Contract) error
+	// MarkHireConfirmed sets HireConfirmedAt if it isn't set yet, and
+	// reports whether this call set it.
+	MarkHireConfirmed(ctx context.Context, id string, at time.Time) (bool, error)
 	ListForUser(ctx context.Context, userID, role string) ([]*Contract, error)
 
 	CreateDirectHireRequest(ctx context.Context, req *DirectHireRequest) error

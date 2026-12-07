@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { apiGet, apiPost } from "@/lib/api";
+import { apiPost } from "@/lib/api";
+import { usePricing } from "@/hooks/use-pricing";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
-import IconBadge from "@/components/ui/icon-badge";
+import MoneyTimeline, { milestoneTimeline } from "@/components/payments/MoneyTimeline";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -17,49 +17,67 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Lock, CheckCircle2, Check, X, RefreshCw, Clock, Flag, Loader2, Undo2, Ban, BellRing, ShieldAlert } from "lucide-react";
+import { Lock, CheckCircle2, Check, X, RefreshCw, Loader2, Undo2, Ban, BellRing, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/utils";
 import { openPaymentPopup } from "@/lib/payment-popup";
+import { hireErrorMessage } from "@/lib/hire-payment";
 import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
 import MilestoneCounterModal from "@/components/milestones/MilestoneCounterModal";
 
-// GigPurse's fee isn't part of the milestone amount shown: the client pays a
-// little more and the talent receives a little less. Worth surfacing right
-// where "Fund escrow" appears, or the checkout total looks wrong.
-function usePricing() {
-  const { data } = useQuery({ queryKey: ["pricing"], queryFn: () => apiGet("/pricing"), staleTime: Infinity });
-  return {
-    talentRate: data?.talent_commission_rate ?? 0.1,
-    clientRate: data?.client_service_fee_rate ?? 0.05,
-  };
+// What each status is called on the card.
+const STATUS_LABEL = {
+  proposed: "Proposed",
+  accepted: "Awaiting payment",
+  funded: "In escrow",
+  releasing: "Paying out",
+  released: "Paid out",
+  refunding: "Refunding",
+  refunded: "Refunded",
+  disputed: "On hold",
+  cancelled: "Cancelled",
+  rejected: "Declined",
+};
+
+// moneyNote says, in one sentence, where this payment's money is and what
+// happens next, from the reader's side.
+function moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, clientRate }) {
+  const client = role === "client";
+  const whose = client ? "the talent's" : "your";
+  switch (m.status) {
+    case "proposed":
+      return isProposer
+        ? "Waiting for them to accept, decline or counter it."
+        : "They proposed this. Accept it, decline it, or counter with different terms.";
+    case "accepted":
+      if (isSettlement) {
+        return client
+          ? `A moderator ordered this payment. You pay ${formatMoney(m.amount)} with no GigPurse fee (PayPetal may add a processing fee at checkout), and it goes straight to the talent.`
+          : `A moderator ordered this payment. You'll receive the full ${formatMoney(m.amount)} once the client pays.`;
+      }
+      return client
+        ? `${isHire ? "Pay to confirm the hire. " : ""}You pay ${formatMoney(m.amount * (1 + clientRate))} (the agreed price plus GigPurse's ${Math.round(clientRate * 100)}% fee). PayPetal may add a processing fee at checkout. It stays in escrow until you release it.`
+        : `Waiting for the client to pay. Don't start until it's in escrow. You'll receive ${formatMoney(talentShare)} when it's released.`;
+    case "funded":
+      return client
+        ? `${formatMoney(talentShare)} is held in escrow. Release it when you're happy with the work; it goes straight to the talent's bank.${m.release_requested_at ? " The talent has asked you to release it." : ""}`
+        : `${formatMoney(talentShare)} is held in escrow for you. It's paid to your bank when the client releases it.`;
+    case "releasing":
+      return `${formatMoney(talentShare)} is on its way to ${whose} bank.`;
+    case "released":
+      return `${formatMoney(talentShare)} was paid to ${whose} bank.`;
+    case "refunding":
+      return `The money is on its way back to ${client ? "your" : "the client's"} bank.`;
+    case "refunded":
+      return `Refunded to ${client ? "your" : "the client's"} bank.`;
+    case "disputed":
+      return "On hold while a moderator settles the dispute. Nobody can move this money until then.";
+    case "rejected":
+      return "Declined. No money was paid.";
+    default:
+      return "Cancelled. No money was paid.";
+  }
 }
-
-const STATUS_ICON = {
-  proposed: Clock,
-  accepted: Flag,
-  funded: Lock,
-  released: CheckCircle2,
-  rejected: X,
-  cancelled: Ban,
-  releasing: Clock,
-  refunding: Clock,
-  refunded: Undo2,
-  disputed: ShieldAlert,
-};
-
-const STATUS_COLOR = {
-  proposed: "bg-amber-500",
-  accepted: "bg-primary",
-  funded: "bg-violet-500",
-  released: "bg-emerald-500",
-  rejected: "bg-rose-500",
-  cancelled: "bg-muted-foreground",
-  releasing: "bg-sky-500",
-  refunding: "bg-sky-500",
-  refunded: "bg-violet-500",
-  disputed: "bg-rose-500",
-};
 
 export default function MilestoneList({
   milestones,
@@ -82,7 +100,7 @@ export default function MilestoneList({
   const { talentRate, clientRate } = usePricing();
 
   if (!milestones.length) {
-    return <p className="text-sm text-muted-foreground">No milestones proposed yet.</p>;
+    return <p className="text-sm text-muted-foreground">No payments yet.</p>;
   }
 
   async function run(action, milestone, actionName, successMsg) {
@@ -114,11 +132,7 @@ export default function MilestoneList({
         return;
       }
     } catch (err) {
-      if (err.code === "payout_account_required") {
-        toast.error("This talent hasn't added a payout account yet — they've been notified to add one.");
-      } else {
-        toast.error(err.message);
-      }
+      toast.error(hireErrorMessage(err, "pay"));
     } finally {
       setPendingKey(null);
     }
@@ -128,44 +142,54 @@ export default function MilestoneList({
     <div className="space-y-3">
       {milestones.map((m) => {
         const isProposer = m.proposed_by === currentUserId;
-        const StatusIcon = STATUS_ICON[m.status] || Flag;
         const cardPending = pendingKey?.startsWith(`${m.id}:`);
         const isPending = (action) => pendingKey === `${m.id}:${action}`;
         const sendCode = () => apiPost("/milestones/release/code", { contract_id: m.contract_id, milestone_id: m.id });
         // A settlement a moderator ordered has no fee. (A disputed milestone
         // also has a dispute_id, but its own fee still applies.)
         const isSettlement = !!m.dispute_id && m.title === "Dispute settlement";
+        // The first payment on a hire confirms it, so it can't be pulled on
+        // its own: ending the contract calls the whole hire off.
+        const isHire = !!m.confirms_hire;
         // Once it's paid, escrow_amount is exactly what's held for the talent.
         const talentShare = m.escrow_amount || (isSettlement ? m.amount : m.amount * (1 - talentRate));
+        const timeline = milestoneTimeline(m.status);
+        const quiet = ["cancelled", "rejected"].includes(m.status);
         return (
-          <div
+          <article
             key={m.id}
-            className="group p-4 rounded-xl border border-border bg-card flex items-center justify-between gap-4 flex-wrap transition-all duration-200 hover:shadow-lg hover:shadow-black/5 hover:border-primary/30"
+            className={`rounded-2xl border bg-card p-4 sm:p-5 space-y-4 transition-shadow duration-200 hover:shadow-md hover:shadow-black/5 ${
+              m.status === "accepted" && role === "client" ? "border-primary/40" : "border-border"
+            } ${quiet ? "opacity-70" : ""}`}
           >
-            <div className="flex items-start gap-3 min-w-0">
-              <IconBadge icon={StatusIcon} color={STATUS_COLOR[m.status] || "bg-muted-foreground"} size="sm" />
+            <header className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-medium text-foreground truncate">{m.title}</p>
-                  <StatusBadge status={m.status} />
+                  <h3 className="font-semibold text-foreground truncate">{m.title}</h3>
+                  {isHire && (
+                    <span className="text-[11px] font-medium rounded-full bg-primary/10 text-primary px-2 py-0.5">
+                      {m.status === "accepted" ? "Confirms the hire" : "Hire payment"}
+                    </span>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {formatMoney(m.amount)}
-                  {m.due_date && ` · due ${new Date(m.due_date).toLocaleDateString()}`}
-                  {m.status === "proposed" && (isProposer ? " · awaiting their response" : " · they proposed this")}
-                  {m.status === "accepted" && m.dispute_id &&
-                    (role === "client"
-                      ? ` · you'll pay ${formatMoney(m.amount)}, no platform fee (plus PayPetal's processing fee at checkout) — this is a moderator-ordered settlement`
-                      : ` · you'll receive the full ${formatMoney(m.amount)}, no platform fee — pending funding`)}
-                  {m.status === "accepted" && !m.dispute_id &&
-                    (role === "client"
-                      ? ` · you'll pay ${formatMoney(m.amount * (1 + clientRate))} (includes ${Math.round(clientRate * 100)}% platform fee), plus PayPetal's processing fee shown at checkout — not active until funded`
-                      : ` · you'll receive ${formatMoney(m.amount * (1 - talentRate))} after ${Math.round(talentRate * 100)}% platform fee — pending funding`)}
-                </p>
+                <div className="flex items-center gap-2 flex-wrap mt-1">
+                  <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} className="normal-case" />
+                  {m.due_date && <span className="text-xs text-muted-foreground">Due {new Date(m.due_date).toLocaleDateString()}</span>}
+                </div>
               </div>
-            </div>
+              <div className="text-right shrink-0">
+                <p className="text-xl font-bold text-foreground tabular-nums leading-tight">{formatMoney(m.amount)}</p>
+                <p className="text-[11px] text-muted-foreground">agreed price</p>
+              </div>
+            </header>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <MoneyTimeline {...timeline} />
+
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              {moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, clientRate })}
+            </p>
+
+            <footer className="flex items-center justify-end gap-2 flex-wrap empty:hidden">
               {m.status === "proposed" && !isProposer && (
                 <>
                   <Button
@@ -215,7 +239,7 @@ export default function MilestoneList({
                   className="gap-1.5"
                 >
                   {isPending("fund") ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
-                  Fund escrow
+                  {isHire ? "Pay to confirm hire" : "Pay into escrow"}
                 </Button>
               )}
               {role === "client" && m.status === "funded" && (
@@ -234,16 +258,6 @@ export default function MilestoneList({
                   }
                 />
               )}
-              {m.status === "releasing" && (
-                <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
-                  {formatMoney(talentShare)} is on its way to {role === "musician" ? "your" : "the talent's"} bank
-                </span>
-              )}
-              {m.status === "refunding" && (
-                <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
-                  Refund on its way to {role === "client" ? "your" : "the client's"} bank
-                </span>
-              )}
               {role === "musician" && m.status === "funded" && !m.dispute_id && (
                 <Button
                   size="sm"
@@ -261,7 +275,7 @@ export default function MilestoneList({
                   {m.release_requested_at ? "Release requested" : "Request release"}
                 </Button>
               )}
-              {(m.status === "accepted" || m.status === "funded") && !m.dispute_id && (
+              {(m.status === "accepted" || m.status === "funded") && !m.dispute_id && !(isHire && m.status === "accepted") && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button size="sm" variant="outline" disabled={cardPending} className="gap-1.5 text-muted-foreground hover:text-destructive">
@@ -293,16 +307,13 @@ export default function MilestoneList({
                 </AlertDialog>
               )}
               {m.dispute_id && m.status === "disputed" && (
-                <span className="text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                <span className="text-xs font-medium text-status-critical flex items-center gap-1">
                   <ShieldAlert className="w-3.5 h-3.5" />
                   Pending dispute resolution
                 </span>
               )}
-              {m.dispute_id && m.status === "accepted" && (
-                <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Ordered by dispute resolution</span>
-              )}
-            </div>
-          </div>
+            </footer>
+          </article>
         );
       })}
     </div>

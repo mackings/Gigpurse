@@ -120,12 +120,11 @@ export default function EditJobModal({ job, trigger, open, onOpenChange }) {
               <CurrencyInput
                 id="edit-budget"
                 required
-                disabled={job.escrow_funded}
                 value={form.budget}
                 onChange={(v) => setForm({ ...form, budget: v })}
                 className="mt-1.5"
               />
-              {job.escrow_funded && <p className="text-xs text-muted-foreground mt-1">Locked — escrow is already funded for this amount.</p>}
+              <p className="text-xs text-muted-foreground mt-1">A guide for applicants. You pay the price of whoever you hire.</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">

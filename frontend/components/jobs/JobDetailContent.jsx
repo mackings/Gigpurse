@@ -154,7 +154,7 @@ export default function JobDetailContent({
   const isSplit = layout === "split";
 
   const goLiveMutation = useMutation({
-    mutationFn: () => apiPost("/jobs/fund", { job_id: job.id }),
+    mutationFn: () => apiPost("/jobs/publish", { job_id: job.id }),
     onSuccess: () => {
       toast.success("Your gig is now live and open to applicants.");
       queryClient.invalidateQueries({ queryKey: ["job", job.id] });
@@ -194,10 +194,10 @@ export default function JobDetailContent({
           </div>
         </div>
       </div>
-      {job.escrow_funded && (
+      {job.status === "open" && (
         <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-status-success/10 text-status-success px-3 py-1 text-xs font-medium">
           <ShieldCheck className="w-3.5 h-3.5" />
-          Escrow funded — payment is secured for this gig
+          Escrow-protected: the client pays into escrow when they hire, before work starts
         </div>
       )}
     </div>

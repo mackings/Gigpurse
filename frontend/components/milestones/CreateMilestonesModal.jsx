@@ -76,8 +76,8 @@ export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen =
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Propose a milestone</DialogTitle>
-          <DialogDescription>The other party will need to accept it before it can be funded.</DialogDescription>
+          <DialogTitle>Add a payment</DialogTitle>
+          <DialogDescription>For more work on this contract. The talent accepts it, then you pay it into escrow.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-3 max-h-80 overflow-y-auto pr-1">

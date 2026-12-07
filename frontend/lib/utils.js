@@ -58,3 +58,14 @@ export const JOB_PROJECT_TYPE_LABELS = {
   one_time: "One-time gig",
   ongoing: "Ongoing",
 };
+
+// What a client sees a gig's status called.
+export const JOB_STATUS_LABELS = {
+  pending_funding: "Draft",
+  open: "Hiring",
+  pending_hire_funding: "Awaiting your payment",
+  active: "In progress",
+  completed: "Completed",
+  disputed: "On hold",
+  closed: "Closed",
+};

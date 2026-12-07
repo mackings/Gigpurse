@@ -54,6 +54,9 @@ type Milestone struct {
 	// EscrowAmount is what's held for the talent once it's paid: their share,
 	// less PayPetal's fee if PayPetal took that from the escrow.
 	EscrowAmount float64 `json:"escrow_amount,omitempty" bson:"escrow_amount,omitempty"`
+	// ConfirmsHire marks the payment agreed when the talent was hired or the
+	// booking accepted (Contract.HireMilestoneID). Set when listed.
+	ConfirmsHire bool `json:"confirms_hire,omitempty" bson:"-"`
 	// ReleaseNudgedAt is the last time a client was reminded about an
 	// overdue release request.
 	ReleaseNudgedAt *time.Time `json:"-" bson:"release_nudged_at,omitempty"`
@@ -182,6 +185,9 @@ type MilestoneUsecase interface {
 	// for admins.
 	CoreAttention(ctx context.Context) ([]*EscrowAttention, error)
 	CorePayments(ctx context.Context, limit int) ([]*EscrowPayment, error)
+	// OnHirePaid sets what runs when a contract's first payment (its
+	// HireMilestoneID) is in escrow.
+	OnHirePaid(fn func(ctx context.Context, contract *Contract))
 
 	// RequestRefund returns a funded payment to the client, with their code.
 	RequestRefund(ctx context.Context, clientID, referenceID, code string) error

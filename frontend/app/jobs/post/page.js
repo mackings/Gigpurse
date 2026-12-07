@@ -12,7 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import AddPayoutAccountSheet from "@/components/wallet/AddPayoutAccountSheet";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { formatMoney, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
-import { Loader2, X, Megaphone, Landmark, AlertCircle } from "lucide-react";
+import MoneyTimeline from "@/components/payments/MoneyTimeline";
+import { Loader2, X, Landmark, AlertCircle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiPost } from "@/lib/api";
 
@@ -20,7 +21,6 @@ export default function PostJob() {
   const router = useRouter();
   const { user, refetch: refetchUser } = useCurrentUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
   const [postedJob, setPostedJob] = useState(null);
   const [skillInput, setSkillInput] = useState("");
   const [payoutSheetOpen, setPayoutSheetOpen] = useState(false);
@@ -67,7 +67,7 @@ export default function PostJob() {
     setIsSubmitting(true);
     try {
       const job = await apiPost("/jobs", { ...form, budget: parseFloat(form.budget) || 0 });
-      toast.success("Gig details saved — publish it to start receiving applications.");
+      toast.success("Your gig is live.");
       setPostedJob(job);
     } catch (err) {
       if (err.code === "payment_required") {
@@ -83,46 +83,43 @@ export default function PostJob() {
     }
   }
 
-  async function handlePublish() {
-    setIsPublishing(true);
-    try {
-      await apiPost("/jobs/fund", { job_id: postedJob.id });
-      toast.success("Your gig is live!");
-      router.push("/dashboard/client");
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setIsPublishing(false);
-    }
-  }
-
   if (postedJob) {
     return (
       <div className="min-h-screen bg-background py-12 px-4">
         <div className="max-w-xl mx-auto">
           <Card>
             <CardHeader>
-              <CardTitle className="text-2xl">Publish your gig</CardTitle>
-              <CardDescription>
-                No payment is due yet — you&apos;ll pay securely when you accept a specific applicant, and that amount is
-                held in escrow until the work is done.
-              </CardDescription>
+              <CardTitle className="text-2xl flex items-center gap-2">
+                <CheckCircle2 className="w-6 h-6 text-status-success" />
+                Your gig is live
+              </CardTitle>
+              <CardDescription>Musicians who match it are being told now. Nothing is paid until you hire someone.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
-              <div className="rounded-xl border border-border p-4">
-                <p className="font-semibold text-foreground">{postedJob.title}</p>
-                <p className="text-sm text-muted-foreground mt-1">{postedJob.location}</p>
-                <p className="text-lg font-bold text-foreground mt-2">{formatMoney(postedJob.budget)}</p>
+              <div className="rounded-xl border border-border p-4 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground truncate">{postedJob.title}</p>
+                  <p className="text-sm text-muted-foreground mt-1">{postedJob.location}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-lg font-bold text-foreground tabular-nums">{formatMoney(postedJob.budget)}</p>
+                  <p className="text-[11px] text-muted-foreground">budget</p>
+                </div>
               </div>
 
-              <Button className="w-full gap-2" disabled={isPublishing} onClick={handlePublish}>
-                {isPublishing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Megaphone className="w-4 h-4" />}
-                Publish gig
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-foreground">What happens next</p>
+                <MoneyTimeline steps={["Posted", "Hired", "Paid", "Done"]} done={1} />
+                <ul className="text-sm text-muted-foreground space-y-1.5 list-disc pl-5">
+                  <li>Musicians apply with their price.</li>
+                  <li>You pick one and pay their price into escrow. That confirms the hire.</li>
+                  <li>When the work is done, you release the money to their bank with a code we email you.</li>
+                </ul>
+              </div>
+
+              <Button className="w-full" onClick={() => router.push("/dashboard/client")}>
+                Go to my gigs
               </Button>
-              <p className="text-xs text-muted-foreground text-center">
-                Your gig is saved as a draft until published — you can come back and publish it later from your
-                dashboard.
-              </p>
             </CardContent>
           </Card>
         </div>

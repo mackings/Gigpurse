@@ -219,6 +219,8 @@ func (u *contractUsecase) RespondToDirectHireRequest(ctx context.Context, userID
 	now := time.Now()
 	switch decision {
 	case "accepted":
+		// The booking's price is agreed, so its payment is ready for the
+		// client straight away. The talent starts once it's in escrow.
 		contract := &domain.Contract{
 			ClientID:    req.ClientID,
 			MusicianID:  req.MusicianID,
@@ -226,16 +228,22 @@ func (u *contractUsecase) RespondToDirectHireRequest(ctx context.Context, userID
 			Description: req.Description,
 			Price:       req.Price,
 			Source:      "direct_hire",
-			Status:      "active",
-			CreatedAt:   now,
-			UpdatedAt:   now,
 		}
-		if err := u.contractRepo.Create(ctx, contract); err != nil {
-			return nil, fmt.Errorf("failed to create direct hire contract: %w", err)
+		if err := startHire(ctx, u.contractRepo, u.milestoneRepo, contract, req.ProposedBy); err != nil {
+			return nil, err
 		}
 		req.Status = "accepted"
 		req.ContractID = contract.ID
-		u.notifyAndEmail(ctx, counterpart, "Booking Accepted", fmt.Sprintf("Your booking '%s' was accepted.", req.Title), "/contracts/"+contract.ID)
+		link := "/contracts/" + contract.ID
+		if userID == req.MusicianID {
+			u.notifyAndEmail(ctx, req.ClientID, "Booking accepted: pay to confirm",
+				fmt.Sprintf("Your booking '%s' was accepted. Pay %s into escrow to confirm it (PayPetal may add a small processing fee at checkout). It stays held until you release it.",
+					req.Title, formatNaira(ClientTotal(req.Price))), link)
+		} else {
+			u.notifyAndEmail(ctx, req.MusicianID, "Booking accepted",
+				fmt.Sprintf("The client accepted '%s' at %s. We'll tell you when their payment is in escrow, so wait for that before starting.",
+					req.Title, formatNaira(req.Price)), link)
+		}
 	case "declined":
 		req.Status = "declined"
 		u.notifyAndEmail(ctx, counterpart, "Booking Declined", fmt.Sprintf("Your booking '%s' was declined.", req.Title), "/messages?with="+userID+"&booking="+req.ID)

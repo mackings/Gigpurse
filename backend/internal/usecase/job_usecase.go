@@ -119,9 +119,8 @@ func (u *jobUsecase) PostJob(ctx context.Context, clientID string, input domain.
 		Duration:        input.Duration,
 		ProjectType:     input.ProjectType,
 		Skills:          input.Skills,
-		// Jobs stay invisible to talent until the client funds escrow —
-		// see FundEscrow, which is what flips this to "open".
-		Status:    "pending_funding",
+		// Live straight away: nothing is paid until the client hires someone.
+		Status:    "open",
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
@@ -129,15 +128,14 @@ func (u *jobUsecase) PostJob(ctx context.Context, clientID string, input domain.
 	if err := u.jobRepo.Create(ctx, newJob); err != nil {
 		return nil, fmt.Errorf("failed to create job: %w", err)
 	}
+	u.notifyMatchingMusicians(ctx, newJob)
 
 	return newJob, nil
 }
 
-// UpdateJob lets the client edit their own posting after it's live —
-// budget is off-limits once escrow is funded, since that amount is already
-// locked based on the original figure and changing it here wouldn't move
-// any real money. Every musician with a still-pending application is
-// notified, since the posting they applied to just changed under them.
+// UpdateJob lets the client edit their own posting until they hire someone.
+// Every musician with a still-pending application is notified, since the
+// posting they applied to just changed under them.
 func (u *jobUsecase) UpdateJob(ctx context.Context, clientID, jobID string, input domain.JobPostInput) (*domain.Job, error) {
 	if input.Title == "" || input.Description == "" || input.Budget <= 0 {
 		return nil, errors.New("invalid job details: title, description, and budget are required")
@@ -149,8 +147,8 @@ func (u *jobUsecase) UpdateJob(ctx context.Context, clientID, jobID string, inpu
 	if job.ClientID != clientID {
 		return nil, errors.New("unauthorized: only the job's creator can edit it")
 	}
-	if job.EscrowFunded && input.Budget != job.Budget {
-		return nil, errors.New("budget can't be changed after escrow is funded")
+	if job.Status != "open" && job.Status != "pending_funding" {
+		return nil, errors.New("this gig can't be edited once someone is hired")
 	}
 
 	job.Title = input.Title
@@ -176,8 +174,6 @@ func (u *jobUsecase) UpdateJob(ctx context.Context, clientID, jobID string, inpu
 
 // CloseJob manually stops a job accepting applications without hiring
 // anyone — distinct from a job going inactive because someone was hired.
-// If escrow was already funded, the held amount is refunded back to the
-// client's wallet balance since there's no counterparty left to pay it to.
 func (u *jobUsecase) CloseJob(ctx context.Context, clientID, jobID string) (*domain.Job, error) {
 	job, err := u.jobRepo.GetByID(ctx, jobID)
 	if err != nil {
@@ -190,11 +186,8 @@ func (u *jobUsecase) CloseJob(ctx context.Context, clientID, jobID string) (*dom
 		return nil, fmt.Errorf("job can't be closed from status %q", job.Status)
 	}
 
-	// No refund branch needed here: with PayPetal, escrow only ever exists
-	// after a hire is confirmed (see FinalizeHire), and a job can only reach
-	// "open"/"pending_funding" — the two closable statuses — before that
-	// happens. A job with real escrow attached is already "active", which
-	// this method doesn't accept closing from.
+	// No money is ever attached to an open job: it's only paid once someone
+	// is hired, and a picked hire is cancelled with CancelHire instead.
 	job.Status = "closed"
 	job.UpdatedAt = time.Now()
 	if err := u.jobRepo.Update(ctx, job); err != nil {
@@ -234,11 +227,9 @@ func (u *jobUsecase) notify(ctx context.Context, userID, title, message string) 
 	}
 }
 
-// DeleteJob permanently removes a draft job — one that was never published,
-// so it has no applicants, no escrow, and nothing else in the system
-// references it yet. Anything past "pending_funding" has to be closed
-// instead (CloseJob), never deleted, since applicants/contracts/escrow may
-// already point at it.
+// DeleteJob permanently removes a gig nobody has applied to yet (or an old
+// unpublished draft), so nothing else in the system references it. Anything
+// else has to be closed instead (CloseJob).
 func (u *jobUsecase) DeleteJob(ctx context.Context, clientID, jobID string) error {
 	job, err := u.jobRepo.GetByID(ctx, jobID)
 	if err != nil {
@@ -247,30 +238,29 @@ func (u *jobUsecase) DeleteJob(ctx context.Context, clientID, jobID string) erro
 	if job.ClientID != clientID {
 		return errors.New("unauthorized: only the job's creator can delete it")
 	}
-	if job.Status != "pending_funding" {
-		return errors.New("only a draft gig can be deleted — close it instead")
+	if job.Status != "pending_funding" && job.Status != "open" {
+		return errors.New("only a gig nobody has applied to can be deleted — close it instead")
+	}
+	if job.Status == "open" {
+		if n, err := u.jobRepo.CountApplications(ctx, jobID); err != nil || n > 0 {
+			return errors.New("people have applied to this gig — close it instead")
+		}
 	}
 	return u.jobRepo.Delete(ctx, jobID)
 }
 
-// FundEscrow no longer moves any money — PayPetal escrow needs both
-// parties to create an agreement, and no musician is known yet at this
-// point (the job isn't even open for applications). This just publishes the
-// job; payment happens per-milestone once someone's hired, see
-// AcceptApplication and milestoneUsecase.Fund.
-// The name/status value survive from the pre-PayPetal design since the
-// frontend and job lifecycle around them are otherwise unaffected — "fund
-// escrow to publish" reads oddly now, but renaming the whole pending_funding
-// → open flow is out of scope for this change; the client-facing copy on
-// this step was already updated separately to explain there's no payment
-// due yet.
-func (u *jobUsecase) FundEscrow(ctx context.Context, clientID, jobID string) (*domain.Job, error) {
+// PublishJob puts an old unpublished draft onto the board. A gig that's
+// already live is returned as it is.
+func (u *jobUsecase) PublishJob(ctx context.Context, clientID, jobID string) (*domain.Job, error) {
 	job, err := u.jobRepo.GetByID(ctx, jobID)
 	if err != nil {
 		return nil, fmt.Errorf("job not found: %w", err)
 	}
 	if job.ClientID != clientID {
 		return nil, errors.New("unauthorized: only the job's creator can publish it")
+	}
+	if job.Status == "open" {
+		return job, nil
 	}
 	if job.Status != "pending_funding" {
 		return nil, errors.New("job is not awaiting publishing")
@@ -279,7 +269,7 @@ func (u *jobUsecase) FundEscrow(ctx context.Context, clientID, jobID string) (*d
 	job.Status = "open"
 	job.UpdatedAt = time.Now()
 	if err := u.jobRepo.Update(ctx, job); err != nil {
-		return nil, fmt.Errorf("failed to activate job: %w", err)
+		return nil, fmt.Errorf("failed to publish job: %w", err)
 	}
 
 	u.notifyMatchingMusicians(ctx, job)
@@ -562,7 +552,7 @@ func (u *jobUsecase) ListMusicianJobsByStatus(ctx context.Context, musicianID, s
 		}
 		var jobs []*domain.Job
 		for _, app := range apps {
-			if app.Status != "pending" && app.Status != "shortlisted" {
+			if app.Status != "pending" && app.Status != "shortlisted" && app.Status != "accepted_pending_payment" {
 				continue
 			}
 			job, err := u.jobRepo.GetByID(ctx, app.JobID)
@@ -587,14 +577,11 @@ func (u *jobUsecase) ListMusicianJobsByStatus(ctx context.Context, musicianID, s
 	return jobs, nil
 }
 
-// AcceptApplication hires a musician immediately, at no cost — job hires no
-// longer collect the full budget upfront. PayPetal's escrow agreements
-// can only release their full amount in one shot (no partial-release
-// endpoint), so there's no way to pay once at hire time and then release
-// individual milestones out of that same payment. Instead this mirrors a
-// direct-hire booking exactly: the Contract is created for free, and every
-// payment from here on is its own separate milestone, funded and released
-// individually as work is delivered.
+// AcceptApplication picks an applicant. It makes the contract and its first
+// payment at their bid, already agreed by both sides, so the client goes
+// straight to checkout. The job is held for them meanwhile; the hire is
+// confirmed once the money is in escrow (ConfirmHire), or called off with
+// CancelHire.
 func (u *jobUsecase) AcceptApplication(ctx context.Context, clientID, applicationID string) (*domain.Contract, error) {
 	app, err := u.jobRepo.GetApplicationByID(ctx, applicationID)
 	if err != nil {
@@ -619,20 +606,14 @@ func (u *jobUsecase) AcceptApplication(ctx context.Context, clientID, applicatio
 	if err := u.requirePayoutAccount(client); err != nil {
 		return nil, err
 	}
+	if job.Status == "pending_hire_funding" {
+		return nil, errors.New("you've already picked someone for this gig — pay for that hire or cancel it first")
+	}
 	if job.Status != "open" {
 		return nil, errors.New("job is no longer open")
 	}
-
-	app.Status = "accepted"
-	if err := u.jobRepo.UpdateApplication(ctx, app); err != nil {
-		return nil, fmt.Errorf("failed to update application status: %w", err)
-	}
-
-	job.Status = "active"
-	job.MusicianID = app.MusicianID
-	job.UpdatedAt = time.Now()
-	if err := u.jobRepo.Update(ctx, job); err != nil {
-		return nil, fmt.Errorf("failed to update job status: %w", err)
+	if app.Status != "pending" && app.Status != "shortlisted" {
+		return nil, fmt.Errorf("this application is %s", app.Status)
 	}
 
 	contract := &domain.Contract{
@@ -643,35 +624,119 @@ func (u *jobUsecase) AcceptApplication(ctx context.Context, clientID, applicatio
 		Description: job.Description,
 		Price:       app.PriceBid,
 		Source:      "job",
-		Status:      "active",
-		CreatedAt:   time.Now(),
-		UpdatedAt:   time.Now(),
 	}
-	if err := u.contractRepo.Create(ctx, contract); err != nil {
-		return nil, fmt.Errorf("failed to create contract: %w", err)
+	if err := startHire(ctx, u.contractRepo, u.milestoneRepo, contract, app.MusicianID); err != nil {
+		return nil, err
 	}
 
-	allApps, err := u.jobRepo.ListApplications(ctx, job.ID)
-	if err == nil {
-		for _, otherApp := range allApps {
-			if otherApp.ID != app.ID && (otherApp.Status == "pending" || otherApp.Status == "shortlisted") {
-				otherApp.Status = "rejected"
-				_ = u.jobRepo.UpdateApplication(ctx, otherApp)
-			}
-		}
+	app.Status = "accepted_pending_payment"
+	if err := u.jobRepo.UpdateApplication(ctx, app); err != nil {
+		return nil, fmt.Errorf("failed to update application status: %w", err)
+	}
+	job.Status, job.MusicianID, job.ContractID, job.UpdatedAt = "pending_hire_funding", app.MusicianID, contract.ID, time.Now()
+	if err := u.jobRepo.Update(ctx, job); err != nil {
+		return nil, fmt.Errorf("failed to update job status: %w", err)
 	}
 
 	contractLink := "/contracts/" + contract.ID
-	musicianName := app.MusicianID
+	musicianName := "the talent"
 	if musician, err := u.userRepo.GetByID(ctx, app.MusicianID); err == nil && musician.Name != "" {
 		musicianName = musician.Name
 	}
-	u.notifyAndEmail(ctx, job.ClientID, "Application Accepted",
-		fmt.Sprintf("You have hired '%s' for gig '%s'. Propose a milestone to start paying for the work.", musicianName, job.Title), contractLink)
-	u.notifyAndEmail(ctx, app.MusicianID, "Bid Accepted",
-		fmt.Sprintf("Congratulations! Your proposal for gig '%s' was accepted.", job.Title), contractLink)
+	u.notifyAndEmail(ctx, job.ClientID, "Pay to confirm your hire",
+		fmt.Sprintf("You picked %s for '%s'. Pay %s into escrow to confirm the hire (PayPetal may add a small processing fee at checkout). It stays held until you release it.",
+			musicianName, job.Title, formatNaira(ClientTotal(app.PriceBid))), contractLink)
+	u.notifyAndEmail(ctx, app.MusicianID, "You've been picked",
+		fmt.Sprintf("The client picked you for '%s' at %s. We'll tell you when their payment is in escrow, so wait for that before starting.",
+			job.Title, formatNaira(app.PriceBid)), contractLink)
 
 	return contract, nil
+}
+
+// ConfirmHire runs once a contract's first payment is in escrow. The job's
+// switch to active is safe to repeat; the messages go out once per contract.
+func (u *jobUsecase) ConfirmHire(ctx context.Context, contract *domain.Contract) {
+	link := "/contracts/" + contract.ID
+	var job *domain.Job
+	if contract.JobID != "" {
+		var err error
+		job, err = u.jobRepo.GetByID(ctx, contract.JobID)
+		if err != nil || job.ContractID != contract.ID {
+			log.Printf("ConfirmHire %s: the job isn't waiting on this contract (%v)", contract.ID, err)
+			return
+		}
+		if job.Status == "pending_hire_funding" {
+			job.Status, job.UpdatedAt = "active", time.Now()
+			if err := u.jobRepo.Update(ctx, job); err != nil {
+				log.Printf("ConfirmHire %s: %v", contract.ID, err)
+				return
+			}
+		}
+	}
+	if first, err := u.contractRepo.MarkHireConfirmed(ctx, contract.ID, time.Now()); err != nil || !first {
+		return
+	}
+	if job == nil {
+		u.notifyAndEmail(ctx, contract.MusicianID, "Booking confirmed",
+			fmt.Sprintf("The client paid for '%s' and the money is held in escrow. You can start.", contract.Title), link)
+		u.notifyAndEmail(ctx, contract.ClientID, "Payment received",
+			fmt.Sprintf("Your payment for '%s' is held in escrow until you release it.", contract.Title), link)
+		return
+	}
+	if apps, err := u.jobRepo.ListApplications(ctx, job.ID); err == nil {
+		for _, app := range apps {
+			switch {
+			case app.MusicianID == contract.MusicianID && app.Status == "accepted_pending_payment":
+				app.Status = "accepted"
+				_ = u.jobRepo.UpdateApplication(ctx, app)
+			case app.Status == "pending" || app.Status == "shortlisted":
+				app.Status = "rejected"
+				_ = u.jobRepo.UpdateApplication(ctx, app)
+				u.notify(ctx, app.MusicianID, "Gig filled",
+					fmt.Sprintf("'%s' has been filled by another applicant. Thanks for applying.", job.Title))
+			}
+		}
+	}
+	u.notifyAndEmail(ctx, contract.MusicianID, "You're hired",
+		fmt.Sprintf("The client paid for '%s' and the money is held in escrow. You can start.", job.Title), link)
+	u.notifyAndEmail(ctx, contract.ClientID, "Hire confirmed",
+		fmt.Sprintf("Your payment for '%s' is held in escrow until you release it.", job.Title), link)
+}
+
+// CancelHire calls off a hire the client hasn't paid for. A payment that
+// lands afterwards is refunded automatically (see placePayment).
+func (u *jobUsecase) CancelHire(ctx context.Context, clientID, jobID string) (*domain.Job, error) {
+	job, err := u.jobRepo.GetByID(ctx, jobID)
+	if err != nil {
+		return nil, fmt.Errorf("job not found: %w", err)
+	}
+	if job.ClientID != clientID {
+		return nil, errors.New("unauthorized: only the job's creator can cancel its hire")
+	}
+	if job.Status != "pending_hire_funding" {
+		return nil, errors.New("there's no unpaid hire on this gig to cancel")
+	}
+	contract, err := u.contractRepo.GetByID(ctx, job.ContractID)
+	if err != nil {
+		return nil, fmt.Errorf("contract not found: %w", err)
+	}
+	if contract.HireMilestoneID != "" {
+		won, err := u.milestoneRepo.CompareAndSwapStatus(ctx, contract.HireMilestoneID, "accepted", "cancelled")
+		if err != nil {
+			return nil, err
+		}
+		if !won {
+			return nil, errors.New("this hire has already been paid for — refresh the page")
+		}
+	}
+	contract.Status, contract.UpdatedAt = "cancelled", time.Now()
+	if err := u.contractRepo.Update(ctx, contract); err != nil {
+		return nil, fmt.Errorf("failed to cancel the contract: %w", err)
+	}
+	reopenUnpaidHire(ctx, u.jobRepo, contract, "pending")
+	u.notifyAndEmail(ctx, contract.MusicianID, "Hire cancelled",
+		fmt.Sprintf("The client called off the hire for '%s' before paying. Your application is back in their list.", job.Title), "/jobs/mine")
+	return u.jobRepo.GetByID(ctx, jobID)
 }
 
 func (u *jobUsecase) sortJobs(ctx context.Context, jobs []*domain.Job, filter domain.JobFilter) {
