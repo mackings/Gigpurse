@@ -9,6 +9,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import IconBadge from "@/components/ui/icon-badge";
 import MoneyTimeline from "@/components/payments/MoneyTimeline";
+import { ApplicationActions, canChangeApplication } from "@/components/jobs/MyApplicationCard";
 import { instrumentIcon } from "@/lib/instrument-icons";
 import { formatMoney } from "@/lib/utils";
 import { FileText, Loader2, MapPin } from "lucide-react";
@@ -50,6 +51,14 @@ export default function MyJobs() {
     queryKey: ["jobs", "mine", status],
     queryFn: () => apiGet(`/jobs/mine?status=${status}`),
   });
+  // Pending gigs: the talent's own application on each, so it can be edited
+  // or withdrawn from here.
+  const { data: applications } = useQuery({
+    queryKey: ["applications", "mine"],
+    queryFn: () => apiGet("/jobs/applications"),
+    enabled: status === "pending",
+  });
+  const applicationFor = (jobId) => (applications || []).find((a) => a.job_id === jobId && a.status !== "withdrawn");
 
   return (
     <div>
@@ -72,6 +81,7 @@ export default function MyJobs() {
           {jobs.map((job) => {
             const p = progress(job, user?.id);
             const mine = job.musician_id === user?.id && job.contract_id;
+            const application = status === "pending" ? applicationFor(job.id) : null;
             return (
               <article key={job.id} className="rounded-2xl border border-border bg-card p-5 space-y-4">
                 <header className="flex items-start justify-between gap-4">
@@ -105,6 +115,9 @@ export default function MyJobs() {
 
                 <footer className="flex items-center justify-between gap-3 pt-3 border-t border-border/70 flex-wrap">
                   <p className="text-sm text-muted-foreground min-w-0">{p.note}</p>
+                  {application && canChangeApplication({ ...application, job: { status: job.status } }) && (
+                    <ApplicationActions application={{ ...application, job: { status: job.status, title: job.title } }} />
+                  )}
                   {mine && (
                     <Button asChild size="sm" variant="outline" className="gap-1.5 shrink-0">
                       <Link href={`/contracts/${job.contract_id}`}>

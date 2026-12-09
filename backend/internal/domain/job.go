@@ -72,7 +72,8 @@ type JobApplication struct {
 	Proposal   string  `json:"proposal" bson:"proposal"`
 	PriceBid   float64 `json:"price_bid" bson:"price_bid"`
 	// Status: "pending", "shortlisted", "accepted_pending_payment" (picked,
-	// and the client is paying), "accepted" (paid and hired) or "rejected".
+	// and the client is paying), "accepted" (paid and hired), "rejected" or
+	// "withdrawn" (the talent took it back).
 	Status string `json:"status" bson:"status"`
 	// Snapshotted at application time (not a live reference) so the record
 	// stays accurate even if the musician later edits/reorders/deletes
@@ -80,10 +81,30 @@ type JobApplication struct {
 	// not a live join.
 	PortfolioItems []PortfolioItem `json:"portfolio_items,omitempty" bson:"portfolio_items,omitempty"`
 	CreatedAt      time.Time       `json:"created_at" bson:"created_at"`
+	// EditedAt is when the talent last changed their proposal or bid.
+	EditedAt *time.Time `json:"edited_at,omitempty" bson:"edited_at,omitempty"`
 
 	// Computed at query time only (never persisted) — populated for the
 	// client reviewing applicants, never needed from the musician's own side.
 	Applicant *ApplicantSummary `json:"applicant,omitempty" bson:"-"`
+	// Job is the gig applied to, filled in on the talent's own list so they
+	// can see which client each application is with.
+	Job *ApplicationJob `json:"job,omitempty" bson:"-"`
+}
+
+// ApplicationJob is the bit of a gig a talent needs next to their application.
+type ApplicationJob struct {
+	ID       string  `json:"id"`
+	Title    string  `json:"title"`
+	ClientID string  `json:"client_id"`
+	Status   string  `json:"status"`
+	Budget   float64 `json:"budget"`
+}
+
+// ApplicationIsLive is true while the client can still pick the application:
+// it hasn't been hired, turned down or taken back.
+func ApplicationIsLive(status string) bool {
+	return status == "pending" || status == "shortlisted"
 }
 
 // ApplicantSummary is the at-a-glance context a client sees when reviewing
@@ -165,6 +186,10 @@ type JobUsecase interface {
 	// back to pending at any time before the job is filled.
 	ShortlistApplication(ctx context.Context, clientID, applicationID string) (*JobApplication, error)
 	UnshortlistApplication(ctx context.Context, clientID, applicationID string) (*JobApplication, error)
+	// EditApplication and WithdrawApplication let a talent change or take back
+	// an application the client hasn't decided on yet; the client is told.
+	EditApplication(ctx context.Context, musicianID, applicationID, proposal string, priceBid float64) (*JobApplication, error)
+	WithdrawApplication(ctx context.Context, musicianID, applicationID string) (*JobApplication, error)
 
 	// AcceptApplication picks an applicant: it makes the contract and its
 	// first payment, agreed at their bid, for the client to pay straight away.

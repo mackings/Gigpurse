@@ -163,7 +163,7 @@ func (r *jobRepository) ListApplications(ctx context.Context, jobID string) ([]*
 }
 
 func (r *jobRepository) CountApplications(ctx context.Context, jobID string) (int, error) {
-	count, err := r.appColl.CountDocuments(ctx, bson.M{"job_id": jobID})
+	count, err := r.appColl.CountDocuments(ctx, bson.M{"job_id": jobID, "status": bson.M{"$ne": "withdrawn"}})
 	return int(count), err
 }
 

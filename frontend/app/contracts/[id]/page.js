@@ -29,6 +29,7 @@ import { payWithPopup } from "@/lib/payment-popup";
 import { hireErrorMessage } from "@/lib/hire-payment";
 import { ArrowLeft, Ban, Hourglass, Loader2, Lock, MessageCircle, Plus, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
+import { refreshScreen } from "@/lib/query-client";
 
 export default function ContractDetailPage() {
   const { id } = useParams();
@@ -89,7 +90,7 @@ export default function ContractDetailPage() {
     try {
       await apiPost("/contracts/complete", { contract_id: id });
       toast.success("Contract marked completed.");
-      queryClient.invalidateQueries({ queryKey: ["contracts", "detail", id] });
+      refreshScreen(queryClient);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -108,8 +109,7 @@ export default function ContractDetailPage() {
             ? "Hire cancelled. Nothing was paid."
             : "Contract ended."
       );
-      queryClient.invalidateQueries({ queryKey: ["contracts", "detail", id] });
-      queryClient.invalidateQueries({ queryKey: ["milestones", id] });
+      refreshScreen(queryClient);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -257,13 +257,13 @@ export default function ContractDetailPage() {
 
         <div className="bg-card rounded-2xl border border-border p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-foreground">Payments</h2>
+            <h2 className="font-semibold text-foreground">Milestones</h2>
             {role === "client" && (
               <CreateMilestonesModal
                 trigger={
                   <Button size="sm" variant="outline" className="gap-1.5">
                     <Plus className="w-3.5 h-3.5" />
-                    Add a payment
+                    Add milestone
                   </Button>
                 }
                 onCreate={propose}
@@ -287,8 +287,8 @@ export default function ContractDetailPage() {
           />
           <p className="text-xs text-muted-foreground mt-4">
             {role === "client"
-              ? "Add a payment for more work: the talent accepts, declines or counters it, then you pay it into escrow and release it when the work is done."
-              : "The client proposes each extra payment. You can accept, decline or counter it. Money is only released to your bank by the client, or by a moderator in a dispute."}
+              ? "Add a milestone for more work: the talent accepts, declines or counters it, then you pay it into escrow and release it when that work is done."
+              : "The client proposes each extra milestone. You can accept, decline or counter it. Money is only released to your bank by the client, or by a moderator in a dispute."}
           </p>
         </div>
       </div>

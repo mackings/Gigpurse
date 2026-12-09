@@ -6,7 +6,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import BankPicker from "@/components/wallet/BankPicker";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
 import { Loader2, CheckCircle2, Landmark } from "lucide-react";
 import { toast } from "sonner";
@@ -105,18 +105,7 @@ export default function AddPayoutAccountSheet({ open, onOpenChange, onSaved }) {
             <form id="payout-sheet-form" onSubmit={handleValidate} className="space-y-4">
               <div>
                 <Label htmlFor="payout-sheet-bank">Bank</Label>
-                <Select value={bankCode} onValueChange={setBankCode}>
-                  <SelectTrigger id="payout-sheet-bank" className="mt-1.5 w-full">
-                    <SelectValue placeholder={banksLoading ? "Loading banks..." : "Select your bank"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(banks || []).map((bank) => (
-                      <SelectItem key={bank.code} value={bank.code}>
-                        {bank.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <BankPicker id="payout-sheet-bank" banks={banks} loading={banksLoading} value={bankCode} onChange={setBankCode} />
               </div>
               <div>
                 <Label htmlFor="payout-sheet-account-number">Account number</Label>

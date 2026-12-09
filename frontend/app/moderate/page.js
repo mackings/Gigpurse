@@ -11,6 +11,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { requestModeratorLogin, verifyModeratorLogin } from "@/lib/api";
 import AuthShell from "@/components/auth/AuthShell";
+import { resetSession } from "@/lib/client-session";
 
 // Entry point for anyone to go moderate a dispute — no signup, no
 // password, no pre-existing account. Just prove ownership of the inbox
@@ -45,7 +46,7 @@ export default function ModeratePage() {
     setIsSubmitting(true);
     try {
       const { user } = await verifyModeratorLogin({ email, code });
-      queryClient.setQueryData(["profile", "me"], user);
+      resetSession(queryClient, user);
       router.push("/admin/disputes");
     } catch (err) {
       toast.error(err.message);

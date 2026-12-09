@@ -104,7 +104,9 @@ export default function JobsView() {
     enabled: !!openJobId,
   });
 
-  const appliedJobIds = new Set((myApplications || []).map((a) => a.job_id));
+  // A withdrawn application doesn't count: the talent can apply again.
+  const liveApplications = (myApplications || []).filter((a) => a.status !== "withdrawn");
+  const appliedJobIds = new Set(liveApplications.map((a) => a.job_id));
   const savedJobIds = new Set((savedJobs || []).map((j) => j.id));
   const onApplied = () => queryClient.invalidateQueries({ queryKey: ["applications", "mine"] });
 
@@ -313,6 +315,7 @@ export default function JobsView() {
                 currentUser={user}
                 isAuthenticated={isAuthenticated}
                 alreadyApplied={appliedJobIds.has(openJobDetail.id)}
+                myApplication={liveApplications.find((a) => a.job_id === openJobDetail.id)}
                 saved={savedJobIds.has(openJobDetail.id)}
                 onApplied={onApplied}
                 showOpenInNewWindow

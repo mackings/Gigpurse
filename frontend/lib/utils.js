@@ -34,6 +34,11 @@ export function postedAgo(dateStr, verb = "Posted") {
 
 // "IG" from "Igewere" / "John Smith" — used for avatar circles wherever a
 // person doesn't have a photo (moderator rows, applicant lists).
+// "1 review", "3 reviews".
+export function plural(n, word, many = `${word}s`) {
+  return `${n} ${n === 1 ? word : many}`;
+}
+
 export function initials(name) {
   const parts = (name || "").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";

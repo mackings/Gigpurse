@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"gigpurse/internal/domain"
 	"gigpurse/internal/usecase"
@@ -29,6 +30,8 @@ func (h *JobHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/jobs/applications/accept", JWTMiddleware(h.AcceptApplication))
 	mux.HandleFunc("/jobs/applications/shortlist", JWTMiddleware(h.ShortlistApplication))
 	mux.HandleFunc("/jobs/applications/unshortlist", JWTMiddleware(h.UnshortlistApplication))
+	mux.HandleFunc("PUT /jobs/applications/mine", JWTMiddleware(h.EditApplication))
+	mux.HandleFunc("POST /jobs/applications/withdraw", JWTMiddleware(h.WithdrawApplication))
 	mux.HandleFunc("/jobs/save", JWTMiddleware(h.SaveJob))
 	mux.HandleFunc("/jobs/unsave", JWTMiddleware(h.UnsaveJob))
 	mux.HandleFunc("/jobs/saved", JWTMiddleware(h.ListSavedJobs))
@@ -573,4 +576,63 @@ func (h *JobHandler) ListSavedJobs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondSuccess(w, http.StatusOK, "saved jobs retrieved successfully", jobs)
+}
+
+// musicianApplication checks the caller is a talent and decodes the body.
+func musicianApplication(w http.ResponseWriter, r *http.Request, req any) (userID string, ok bool) {
+	userID, role, ok := GetUserFromContext(r.Context())
+	if !ok || role != "musician" {
+		respondError(w, http.StatusForbidden, "forbidden", "unauthorized: only the talent who applied can do this")
+		return "", false
+	}
+	if err := json.NewDecoder(r.Body).Decode(req); err != nil {
+		respondError(w, http.StatusBadRequest, "invalid_request_body", "invalid request body")
+		return "", false
+	}
+	return userID, true
+}
+
+// EditApplication lets a talent change the proposal or bid on an application
+// the client hasn't decided on yet. The client is told.
+func (h *JobHandler) EditApplication(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ApplicationID string  `json:"application_id"`
+		Proposal      string  `json:"proposal"`
+		PriceBid      float64 `json:"price_bid"`
+	}
+	userID, ok := musicianApplication(w, r, &req)
+	if !ok {
+		return
+	}
+	app, err := h.jobUsecase.EditApplication(r.Context(), userID, req.ApplicationID, req.Proposal, req.PriceBid)
+	if err != nil {
+		respondError(w, applicationErrStatus(err), "application_update_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "application updated", app)
+}
+
+// WithdrawApplication takes back an application the client hasn't decided on
+// yet. The client is told, and the talent can apply again while it's open.
+func (h *JobHandler) WithdrawApplication(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ApplicationID string `json:"application_id"`
+	}
+	userID, ok := musicianApplication(w, r, &req)
+	if !ok {
+		return
+	}
+	app, err := h.jobUsecase.WithdrawApplication(r.Context(), userID, req.ApplicationID)
+	if err != nil {
+		respondError(w, applicationErrStatus(err), "application_withdraw_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "application withdrawn", app)
+}
+
+func applicationErrStatus(err error) int {
+	if strings.HasPrefix(err.Error(), "unauthorized") {
+		return http.StatusForbidden
+	}
+	return http.StatusBadRequest
 }

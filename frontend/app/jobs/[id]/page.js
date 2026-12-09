@@ -46,7 +46,9 @@ export default function JobDetailPage() {
     return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">Gig not found.</div>;
   }
 
-  const alreadyApplied = (myApplications || []).some((a) => a.job_id === job.id);
+  // A withdrawn application doesn't count: the talent can apply again.
+  const myApplication = (myApplications || []).find((a) => a.job_id === job.id && a.status !== "withdrawn");
+  const alreadyApplied = !!myApplication;
   const saved = (savedJobs || []).some((j) => j.id === job.id);
 
   return (
@@ -65,6 +67,7 @@ export default function JobDetailPage() {
           currentUser={user}
           isAuthenticated={isAuthenticated}
           alreadyApplied={alreadyApplied}
+          myApplication={myApplication}
           saved={saved}
           onApplied={onApplied}
           layout="split"

@@ -7,7 +7,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useRealtime } from "@/lib/RealtimeProvider";
-import { logout as apiLogout } from "@/lib/api";
+import { signOut } from "@/lib/client-session";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationBell from "@/components/notifications/NotificationBell";
@@ -40,7 +40,7 @@ import {
 
 export default function NavBar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { user, isLoading, isAuthenticated, refetch } = useCurrentUser();
+  const { user, isLoading, isAuthenticated } = useCurrentUser();
   const { unreadMessageCount } = useRealtime();
   const router = useRouter();
   const pathname = usePathname();
@@ -74,9 +74,7 @@ export default function NavBar() {
   const isStaff = canSeeAdminLink;
 
   async function handleLogout() {
-    await apiLogout();
-    queryClient.clear();
-    refetch();
+    await signOut(queryClient);
     router.push("/");
   }
 

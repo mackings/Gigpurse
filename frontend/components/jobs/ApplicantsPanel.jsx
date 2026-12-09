@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiDelete } from "@/lib/api";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
 import MediaThumb from "@/components/portfolio/MediaThumb";
 import EditJobModal from "@/components/jobs/EditJobModal";
+import ApplicantProfile from "@/components/jobs/ApplicantProfile";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -34,7 +35,7 @@ const APP_LABEL = {
   rejected: "Not selected",
 };
 
-function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlist, onUnshortlist, isTogglingShortlist }) {
+function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlist, onUnshortlist, isTogglingShortlist, onViewProfile }) {
   const a = app.applicant;
   const { clientRate } = usePricing();
   return (
@@ -71,7 +72,10 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
         </div>
       </div>
 
-      <p className="text-sm text-foreground">{app.proposal}</p>
+      <p className="text-sm text-foreground">
+        {app.proposal}
+        {app.edited_at && <span className="ml-1.5 text-xs text-muted-foreground">(edited)</span>}
+      </p>
 
       {app.portfolio_items?.length > 0 && (
         <div className="flex gap-1.5 overflow-x-auto pb-1">
@@ -88,11 +92,9 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
           Bid <span className="text-base font-semibold text-foreground tabular-nums">{formatMoney(app.price_bid)}</span>
         </span>
         <div className="flex items-center gap-2 flex-wrap">
-          <Button asChild size="sm" variant="outline" className="gap-1.5">
-            <Link href={`/talent/${app.musician_id}`}>
-              <UserRound className="w-3.5 h-3.5" />
-              View profile
-            </Link>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onViewProfile(app)}>
+            <UserRound className="w-3.5 h-3.5" />
+            View profile
           </Button>
           {app.status === "pending" && jobStatus === "open" && (
             <Button size="sm" variant="outline" disabled={isTogglingShortlist} onClick={() => onShortlist(app.id)} className="gap-1.5">
@@ -164,6 +166,37 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingShortlistId, setTogglingShortlistId] = useState(null);
   const [tab, setTab] = useState("all");
+  // The applicant whose profile is open inside the panel. Opening one adds a
+  // history entry, so the phone's back button returns to the list rather
+  // than leaving the page.
+  const [viewing, setViewing] = useState(null);
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (!viewing) return undefined;
+    const onPop = () => setViewing(null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [viewing]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [viewing]);
+
+  function viewProfile(app) {
+    window.history.pushState({ ...window.history.state, applicantProfile: app.id }, "");
+    setViewing(app);
+  }
+
+  function backToList() {
+    if (window.history.state?.applicantProfile) window.history.back();
+    else setViewing(null);
+  }
+
+  function handleOpenChange(next) {
+    if (!next && viewing) backToList();
+    onOpenChange(next);
+  }
 
   const { data: applications, isLoading } = useQuery({
     queryKey: ["job-applications", job.id],
@@ -299,13 +332,17 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent>
           <SheetHeader>
-            <SheetTitle className="truncate">{job.title}</SheetTitle>
-            <SheetDescription className="sr-only">Job details and applicants</SheetDescription>
+            <SheetTitle className="truncate">{viewing ? viewing.applicant?.name || "Applicant" : job.title}</SheetTitle>
+            <SheetDescription className="sr-only">{viewing ? "Applicant profile" : "Job details and applicants"}</SheetDescription>
           </SheetHeader>
-          <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5">
+          <div ref={scrollRef} className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5">
+            {viewing ? (
+              <ApplicantProfile musicianId={viewing.musician_id} application={viewing} onBack={backToList} />
+            ) : (
+            <>
             <div className="rounded-xl border border-border p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} className="normal-case" />
@@ -462,6 +499,7 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
                       onShortlist={shortlist}
                       onUnshortlist={unshortlist}
                       isTogglingShortlist={togglingShortlistId === app.id}
+                      onViewProfile={viewProfile}
                     />
                   ))}
                 </div>
@@ -471,6 +509,8 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
                 <p className="text-sm text-muted-foreground">No applications yet.</p>
               )}
             </div>
+            </>
+            )}
           </div>
         </SheetContent>
       </Sheet>

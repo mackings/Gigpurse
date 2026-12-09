@@ -13,6 +13,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { login } from "@/lib/api";
 import AuthShell from "@/components/auth/AuthShell";
+import { resetSession } from "@/lib/client-session";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function LoginForm() {
     setIsSubmitting(true);
     try {
       const { user } = await login(form);
-      queryClient.setQueryData(["profile", "me"], user);
+      resetSession(queryClient, user);
       // Talent land on the job board — their entry point for browsing,
       // saving, and applying to gigs — rather than the stats dashboard.
       // Moderators only have access to the disputes queue; admins get the

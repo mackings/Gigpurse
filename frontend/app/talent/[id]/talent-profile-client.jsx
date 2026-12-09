@@ -16,7 +16,7 @@ import ShareLinkButton from "@/components/ShareLinkButton";
 import MediaThumb from "@/components/portfolio/MediaThumb";
 import PortfolioLightbox from "@/components/portfolio/PortfolioLightbox";
 import IconBadge from "@/components/ui/icon-badge";
-import { formatMoney, initials } from "@/lib/utils";
+import { formatMoney, initials, plural } from "@/lib/utils";
 import { Loader2, MapPin, MessageCircle, Music, Star, Briefcase, Wallet, UserRound, ArrowLeft } from "lucide-react";
 
 const HERO_PATTERN =
@@ -147,7 +147,7 @@ export default function TalentProfileClient({ id }) {
                       <div className="flex items-center gap-1 mt-2 text-sm text-foreground">
                         <Star className="w-4 h-4 text-status-warning fill-status-warning" />
                         {averageRating?.average_rating ? averageRating.average_rating.toFixed(1) : "New"}
-                        <span className="text-muted-foreground">· {reviews?.length || 0} reviews</span>
+                        <span className="text-muted-foreground">· {plural(reviews?.length || 0, "review")}</span>
                       </div>
                     </div>
                   </div>

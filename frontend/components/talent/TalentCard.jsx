@@ -34,7 +34,7 @@ export default function TalentCard({ musician }) {
             <div className="absolute top-3 right-3 flex items-center gap-1 bg-background/90 backdrop-blur-sm rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm">
               <Star className="w-3.5 h-3.5 text-status-warning fill-status-warning" />
               {musician.average_rating.toFixed(1)}
-              <span className="font-normal text-muted-foreground">({musician.review_count || 0})</span>
+              <span className="font-normal text-muted-foreground">({musician.total_reviews || 0})</span>
             </div>
           )}
           <div className="absolute left-3 right-3 bottom-2.5 text-white">

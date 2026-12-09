@@ -411,6 +411,13 @@ func (u *jobUsecase) ApplyForJob(ctx context.Context, musicianID, jobID, proposa
 	if job.Status != "open" {
 		return nil, errors.New("applications are only accepted for open jobs")
 	}
+	if mine, err := u.jobRepo.ListApplicationsByMusician(ctx, musicianID); err == nil {
+		for _, a := range mine {
+			if a.JobID == jobID && a.Status != "withdrawn" {
+				return nil, errors.New("you've already applied to this gig — edit your application instead")
+			}
+		}
+	}
 
 	app := &domain.JobApplication{
 		JobID:          jobID,
@@ -459,14 +466,100 @@ func selectPortfolioItems(profile *domain.MusicianProfile, ids []string) []domai
 }
 
 func (u *jobUsecase) ListJobApplications(ctx context.Context, jobID string) ([]*domain.JobApplication, error) {
-	apps, err := u.jobRepo.ListApplications(ctx, jobID)
+	all, err := u.jobRepo.ListApplications(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
-	for _, app := range apps {
+	// Withdrawn applications are the talent's to see, not the client's.
+	apps := make([]*domain.JobApplication, 0, len(all))
+	for _, app := range all {
+		if app.Status == "withdrawn" {
+			continue
+		}
 		app.Applicant = u.buildApplicantSummary(ctx, app.MusicianID)
+		apps = append(apps, app)
 	}
 	return apps, nil
+}
+
+// loadMyLiveApplication is a talent's own application that the client hasn't
+// decided on yet, on a gig that's still taking applications.
+func (u *jobUsecase) loadMyLiveApplication(ctx context.Context, musicianID, applicationID string) (*domain.JobApplication, *domain.Job, error) {
+	app, err := u.jobRepo.GetApplicationByID(ctx, applicationID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("application not found: %w", err)
+	}
+	if app.MusicianID != musicianID {
+		return nil, nil, errors.New("unauthorized: this isn't your application")
+	}
+	if !domain.ApplicationIsLive(app.Status) {
+		switch app.Status {
+		case "accepted_pending_payment", "accepted":
+			return nil, nil, errors.New("the client has already picked you, so this is now a contract — message them or end it from the contract")
+		default:
+			return nil, nil, fmt.Errorf("this application is %s, so it can't be changed", app.Status)
+		}
+	}
+	job, err := u.jobRepo.GetByID(ctx, app.JobID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("job not found: %w", err)
+	}
+	if job.Status != "open" {
+		return nil, nil, errors.New("this gig isn't taking applications any more")
+	}
+	return app, job, nil
+}
+
+func (u *jobUsecase) applicantName(ctx context.Context, musicianID string) string {
+	user, err := u.userRepo.GetByID(ctx, musicianID)
+	if err != nil {
+		return "An applicant"
+	}
+	if user.MusicianProfile != nil && user.MusicianProfile.StageName != "" {
+		return user.MusicianProfile.StageName
+	}
+	return user.Name
+}
+
+func (u *jobUsecase) EditApplication(ctx context.Context, musicianID, applicationID, proposal string, priceBid float64) (*domain.JobApplication, error) {
+	proposal = strings.TrimSpace(proposal)
+	if proposal == "" || priceBid <= 0 {
+		return nil, errors.New("a proposal and a bid above zero are required")
+	}
+	app, job, err := u.loadMyLiveApplication(ctx, musicianID, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	if app.Proposal == proposal && app.PriceBid == priceBid {
+		return app, nil
+	}
+	bidChanged := app.PriceBid != priceBid
+	now := time.Now()
+	app.Proposal, app.PriceBid, app.EditedAt = proposal, priceBid, &now
+	if err := u.jobRepo.UpdateApplication(ctx, app); err != nil {
+		return nil, fmt.Errorf("failed to update application: %w", err)
+	}
+	what := "changed their proposal"
+	if bidChanged {
+		what = "changed their bid to " + formatNaira(priceBid)
+	}
+	u.notifyAndEmail(ctx, job.ClientID, "Application updated",
+		fmt.Sprintf("%s %s for '%s'.", u.applicantName(ctx, musicianID), what, job.Title), "/dashboard/client")
+	return app, nil
+}
+
+func (u *jobUsecase) WithdrawApplication(ctx context.Context, musicianID, applicationID string) (*domain.JobApplication, error) {
+	app, job, err := u.loadMyLiveApplication(ctx, musicianID, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	app.Status = "withdrawn"
+	if err := u.jobRepo.UpdateApplication(ctx, app); err != nil {
+		return nil, fmt.Errorf("failed to withdraw application: %w", err)
+	}
+	u.notifyAndEmail(ctx, job.ClientID, "Application withdrawn",
+		fmt.Sprintf("%s withdrew their application for '%s'.", u.applicantName(ctx, musicianID), job.Title), "/dashboard/client")
+	return app, nil
 }
 
 // loadOwnedApplication fetches an application and confirms the requester
@@ -541,7 +634,16 @@ func (u *jobUsecase) buildApplicantSummary(ctx context.Context, musicianID strin
 }
 
 func (u *jobUsecase) ListApplicationsByMusician(ctx context.Context, musicianID string) ([]*domain.JobApplication, error) {
-	return u.jobRepo.ListApplicationsByMusician(ctx, musicianID)
+	apps, err := u.jobRepo.ListApplicationsByMusician(ctx, musicianID)
+	if err != nil {
+		return nil, err
+	}
+	for _, app := range apps {
+		if job, err := u.jobRepo.GetByID(ctx, app.JobID); err == nil {
+			app.Job = &domain.ApplicationJob{ID: job.ID, Title: job.Title, ClientID: job.ClientID, Status: job.Status, Budget: job.Budget}
+		}
+	}
+	return apps, nil
 }
 
 func (u *jobUsecase) ListMusicianJobsByStatus(ctx context.Context, musicianID, status string) ([]*domain.Job, error) {
@@ -555,8 +657,9 @@ func (u *jobUsecase) ListMusicianJobsByStatus(ctx context.Context, musicianID, s
 			if app.Status != "pending" && app.Status != "shortlisted" && app.Status != "accepted_pending_payment" {
 				continue
 			}
+			// A gig the client closed is no longer pending for anyone.
 			job, err := u.jobRepo.GetByID(ctx, app.JobID)
-			if err == nil && job != nil {
+			if err == nil && job != nil && (job.Status == "open" || job.Status == "pending_hire_funding") {
 				jobs = append(jobs, job)
 			}
 		}

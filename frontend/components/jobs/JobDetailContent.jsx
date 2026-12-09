@@ -10,7 +10,7 @@ import IconBadge from "@/components/ui/icon-badge";
 import SaveJobButton from "@/components/jobs/SaveJobButton";
 import JobApplyModal from "@/components/jobs/JobApplyModal";
 import { instrumentIcon } from "@/lib/instrument-icons";
-import { cn, formatMoney, postedAgo, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
+import { cn, formatMoney, plural, postedAgo, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
 import {
   MapPin,
   Banknote,
@@ -28,6 +28,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
+import MyApplicationCard from "@/components/jobs/MyApplicationCard";
 
 // A vertical label/value list rather than a fixed grid of tiles — any subset
 // of rows can be present (budget always is, duration/experience/project type
@@ -97,7 +98,7 @@ function ClientCard({ client }) {
           <p className="text-muted-foreground flex items-center gap-1.5">
             <Star className="w-3.5 h-3.5 text-status-warning fill-status-warning" />
             {client.review_count > 0 ? client.rating.toFixed(1) : "New"}
-            <span>· {client.review_count || 0} reviews</span>
+            <span>· {plural(client.review_count || 0, "review")}</span>
           </p>
         </div>
 
@@ -141,6 +142,7 @@ export default function JobDetailContent({
   currentUser,
   isAuthenticated,
   alreadyApplied,
+  myApplication,
   saved,
   onApplied,
   showOpenInNewWindow = false,
@@ -216,6 +218,8 @@ export default function JobDetailContent({
       <Button disabled className="w-full">
         No longer available
       </Button>
+    ) : myApplication && (myApplication.status === "pending" || myApplication.status === "shortlisted") ? (
+      <MyApplicationCard application={{ ...myApplication, job: { status: job.status, title: job.title } }} onChanged={onApplied} />
     ) : alreadyApplied ? (
       <Button disabled variant="outline" className="w-full">
         Applied

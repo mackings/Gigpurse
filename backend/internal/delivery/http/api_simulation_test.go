@@ -1091,7 +1091,13 @@ func (r *memoryJobRepo) ListApplications(ctx context.Context, jobID string) ([]*
 
 func (r *memoryJobRepo) CountApplications(ctx context.Context, jobID string) (int, error) {
 	apps, err := r.ListApplications(ctx, jobID)
-	return len(apps), err
+	n := 0
+	for _, a := range apps {
+		if a.Status != "withdrawn" {
+			n++
+		}
+	}
+	return n, err
 }
 
 func (r *memoryJobRepo) ListApplicationsByMusician(ctx context.Context, musicianID string) ([]*domain.JobApplication, error) {

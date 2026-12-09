@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Loader2, Check, MapPin, DollarSign, Video, Link as LinkIcon } from "lucide-react";
+import { Loader2, Check, MapPin, Video, Link as LinkIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { apiGet, apiPut } from "@/lib/api";
@@ -16,6 +16,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import AccountSettingsHeader from "@/components/account/AccountSettingsHeader";
 import AccountStatusSettings from "@/components/account/AccountStatusSettings";
 import AvatarUpload from "@/components/profile/AvatarUpload";
+import ChipPicker from "@/components/ui/chip-picker";
 import { initials } from "@/lib/utils";
 
 const genresList = [
@@ -244,41 +245,11 @@ export default function TalentOnboarding() {
                   <CardContent className="space-y-6">
                     <div>
                       <Label>Genres you perform</Label>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {genresList.map((genre) => (
-                          <button
-                            key={genre}
-                            type="button"
-                            onClick={() => toggle("genres", genre)}
-                            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                              form.genres.includes(genre)
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                            }`}
-                          >
-                            {genre}
-                          </button>
-                        ))}
-                      </div>
+                      <ChipPicker options={genresList} value={form.genres} onChange={(v) => setForm((prev) => ({ ...prev, genres: v }))} addLabel="Add a genre" />
                     </div>
                     <div>
                       <Label>Instruments you play</Label>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {instrumentsList.map((instrument) => (
-                          <button
-                            key={instrument}
-                            type="button"
-                            onClick={() => toggle("instruments", instrument)}
-                            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                              form.instruments.includes(instrument)
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                            }`}
-                          >
-                            {instrument}
-                          </button>
-                        ))}
-                      </div>
+                      <ChipPicker options={instrumentsList} value={form.instruments} onChange={(v) => setForm((prev) => ({ ...prev, instruments: v }))} addLabel="Add an instrument" />
                     </div>
                     <div>
                       <Label htmlFor="experience">Years of Experience</Label>
@@ -308,7 +279,7 @@ export default function TalentOnboarding() {
                       <Label>Your Price Range (per gig)</Label>
                       <div className="grid grid-cols-2 gap-4 mt-2">
                         <div className="relative">
-                          <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden>₦</span>
                           <Input
                             type="number"
                             placeholder="Minimum"
@@ -318,7 +289,7 @@ export default function TalentOnboarding() {
                           />
                         </div>
                         <div className="relative">
-                          <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden>₦</span>
                           <Input
                             type="number"
                             placeholder="Maximum"

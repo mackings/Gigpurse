@@ -6,7 +6,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import BankPicker from "@/components/wallet/BankPicker";
 import {
   Dialog,
   DialogContent,
@@ -110,18 +110,7 @@ export default function AddPayoutAccountModal({ trigger }) {
           <form onSubmit={handleValidate} className="space-y-4">
             <div>
               <Label htmlFor="payout-bank">Bank</Label>
-              <Select value={bankCode} onValueChange={setBankCode}>
-                <SelectTrigger id="payout-bank" className="mt-1.5">
-                  <SelectValue placeholder={banksLoading ? "Loading banks..." : "Select your bank"} />
-                </SelectTrigger>
-                <SelectContent>
-                  {(banks || []).map((bank) => (
-                    <SelectItem key={bank.code} value={bank.code}>
-                      {bank.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <BankPicker id="payout-bank" banks={banks} loading={banksLoading} value={bankCode} onChange={setBankCode} />
             </div>
             <div>
               <Label htmlFor="payout-account-number">Account number</Label>

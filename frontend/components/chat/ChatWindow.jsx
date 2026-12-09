@@ -18,6 +18,7 @@ import BookingRequestPanel from "@/components/booking/BookingRequestPanel";
 import FirstMessageDialog from "@/components/chat/FirstMessageDialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { ArrowLeft, ChevronDown, ChevronUp, Info, Loader2, Plus, Send } from "lucide-react";
+import PendingApplicationsBar from "@/components/chat/PendingApplicationsBar";
 
 function MilestonePanel({ contractId, contractIds }) {
   const { user } = useCurrentUser();
@@ -45,7 +46,7 @@ function MilestonePanel({ contractId, contractIds }) {
         onClick={() => setExpanded((v) => !v)}
         className="w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-foreground"
       >
-        <span>Payments {milestones.length > 0 && `(${milestones.length})`}</span>
+        <span>Milestones {milestones.length > 0 && `(${milestones.length})`}</span>
         {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </button>
       {expanded && (
@@ -55,7 +56,7 @@ function MilestonePanel({ contractId, contractIds }) {
               trigger={
                 <Button size="sm" variant="outline" className="gap-1.5">
                   <Plus className="w-3.5 h-3.5" />
-                  Add a payment
+                  Add milestone
                 </Button>
               }
               onCreate={proposeToContract}
@@ -251,6 +252,8 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
           </span>
         </div>
       </div>
+
+      <PendingApplicationsBar otherUserId={otherUserId} />
 
       <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-1 bg-muted/10">
         {isLoading ? (

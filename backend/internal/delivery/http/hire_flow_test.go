@@ -80,7 +80,7 @@ func (f *hireFixture) hire(tok string) domain.Contract {
 	return c
 }
 
-func (f *hireFixture) notified(tok, title string) (n int) {
+func (f *escrowFixture) notified(tok, title string) (n int) {
 	var ns []domain.Notification
 	f.get("/notifications", tok, http.StatusOK, &ns)
 	for _, x := range ns {
@@ -233,4 +233,68 @@ func TestHire_BookingIsConfirmedOnce(t *testing.T) {
 	// Once confirmed, it's an ordinary funded payment.
 	f.releaseCore(c.HireMilestoneID)
 	f.status(c.HireMilestoneID, "releasing")
+}
+
+func TestApplication_TalentCanEditOrWithdrawUntilPicked(t *testing.T) {
+	f := newHireFixture(t)
+	mine := f.apps[f.musicianTok]
+	edit := func(tok string, bid float64, want int) {
+		f.t.Helper()
+		f.put("/jobs/applications/mine", tok, map[string]any{"application_id": mine, "proposal": "Updated: I'll bring my own amp", "price_bid": bid}, want, nil)
+	}
+
+	// Only the talent who applied, and only with a real bid.
+	edit(f.secondTok, 280, http.StatusForbidden)
+	edit(f.clientTok, 280, http.StatusForbidden)
+	edit(f.musicianTok, 0, http.StatusBadRequest)
+
+	edit(f.musicianTok, 280, http.StatusOK)
+	var apps []domain.JobApplication
+	f.get("/jobs/applications?job_id="+f.jobID, f.clientTok, http.StatusOK, &apps)
+	for _, a := range apps {
+		if a.ID == mine && (a.PriceBid != 280 || a.Proposal != "Updated: I'll bring my own amp" || a.EditedAt == nil) {
+			t.Fatalf("the client should see the new bid, got %+v", a)
+		}
+	}
+	if f.notified(f.clientTok, "Application updated") != 1 {
+		t.Fatal("the client should be told the application changed")
+	}
+
+	// Applying again is refused; editing is the way.
+	f.post("/jobs/apply", f.musicianTok, map[string]any{"job_id": f.jobID, "proposal": "again", "price_bid": 1}, http.StatusBadRequest, nil)
+
+	// The talent's own list says which gig and client each application is for.
+	var own []domain.JobApplication
+	f.get("/jobs/applications", f.musicianTok, http.StatusOK, &own)
+	if len(own) != 1 || own[0].Job == nil || own[0].Job.ClientID != f.clientID || own[0].Job.Title != "Wedding guitarist" {
+		t.Fatalf("expected the gig on the talent's application, got %+v", own)
+	}
+
+	// Withdrawing takes it out of the client's list and the count.
+	f.post("/jobs/applications/withdraw", f.secondTok, map[string]any{"application_id": mine}, http.StatusForbidden, nil)
+	f.post("/jobs/applications/withdraw", f.musicianTok, map[string]any{"application_id": mine}, http.StatusOK, nil)
+	f.post("/jobs/applications/withdraw", f.musicianTok, map[string]any{"application_id": mine}, http.StatusBadRequest, nil)
+	edit(f.musicianTok, 300, http.StatusBadRequest)
+	apps = nil
+	f.get("/jobs/applications?job_id="+f.jobID, f.clientTok, http.StatusOK, &apps)
+	if len(apps) != 1 || apps[0].ID == mine {
+		t.Fatalf("a withdrawn application shouldn't be in the client's list, got %+v", apps)
+	}
+	if j := f.job(); j.ApplicationCount != 1 {
+		t.Fatalf("expected 1 applicant after the withdrawal, got %d", j.ApplicationCount)
+	}
+	if f.notified(f.clientTok, "Application withdrawn") != 1 {
+		t.Fatal("the client should be told about the withdrawal")
+	}
+
+	// They can apply again while the gig is open.
+	var again domain.JobApplication
+	f.post("/jobs/apply", f.musicianTok, map[string]any{"job_id": f.jobID, "proposal": "Changed my mind", "price_bid": 320}, http.StatusCreated, &again)
+
+	// Once picked, it's a contract: no more editing or withdrawing here.
+	f.apps[f.musicianTok] = again.ID
+	f.hire(f.musicianTok)
+	mine = again.ID
+	edit(f.musicianTok, 100, http.StatusBadRequest)
+	f.post("/jobs/applications/withdraw", f.musicianTok, map[string]any{"application_id": mine}, http.StatusBadRequest, nil)
 }

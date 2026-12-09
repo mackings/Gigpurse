@@ -198,6 +198,9 @@ func TestCore_EveryStep(t *testing.T) {
 	if w := f.wallet(f.musicianTok); w.TotalEarned != 0 || pp.Completes != 1 {
 		t.Fatalf("not earned until it arrives, and sent once: earned %v, sent %d times", w.TotalEarned, pp.Completes)
 	}
+	if f.notified(f.musicianTok, "Payout started") != 1 || f.notified(f.musicianTok, "Payout completed") != 0 {
+		t.Fatal("the talent should be told once that the payout has started, and not yet that it's arrived")
+	}
 	f.post("/contracts/complete", f.clientTok, map[string]any{"contract_id": f.contractID}, http.StatusConflict, nil)
 	var holdings []domain.EscrowHolding
 	f.get("/wallet/escrow", f.clientTok, http.StatusOK, &holdings)
@@ -211,6 +214,9 @@ func TestCore_EveryStep(t *testing.T) {
 		f.reconcile()
 	}
 	f.status(id, "released")
+	if f.notified(f.musicianTok, "Payout started") != 1 || f.notified(f.musicianTok, "Payout completed") != 1 {
+		t.Fatal("the talent should be told once when the payout arrives")
+	}
 	if n, total := f.entries(f.musicianTok, "payment_received", ref); n != 1 || total != 450 {
 		t.Fatalf("expected ₦450 received once, got %d totalling %v", n, total)
 	}

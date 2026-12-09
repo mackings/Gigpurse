@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "@/lib/api";
+import { refreshScreen } from "@/lib/query-client";
 
 export function useMilestones(contractId) {
   const queryClient = useQueryClient();
@@ -14,9 +15,8 @@ export function useMilestones(contractId) {
   });
 
   function invalidate() {
-    queryClient.invalidateQueries({ queryKey: ["milestones", contractId] });
-    queryClient.invalidateQueries({ queryKey: ["wallet"] });
-    queryClient.invalidateQueries({ queryKey: ["wallet-transactions"] });
+    // Payments change the contract, the gig and the dashboards too.
+    refreshScreen(queryClient);
   }
 
   async function propose(items) {
@@ -118,9 +118,8 @@ export function useMilestonesForContracts(contractIds) {
   }, [results]);
 
   function invalidate(contractId) {
-    queryClient.invalidateQueries({ queryKey: ["milestones", contractId] });
-    queryClient.invalidateQueries({ queryKey: ["wallet"] });
-    queryClient.invalidateQueries({ queryKey: ["wallet-transactions"] });
+    // Payments change the contract, the gig and the dashboards too.
+    refreshScreen(queryClient);
   }
 
   // Each action takes the milestone itself (not just its id) so it can be

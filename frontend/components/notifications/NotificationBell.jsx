@@ -13,6 +13,8 @@ import { Bell, CheckCheck, BellRing, BellOff, Loader2 } from "lucide-react";
 import { useNotifications } from "@/hooks/use-notifications";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { refreshScreen } from "@/lib/query-client";
 
 function unit(n, label) {
   return `${n} ${label}${n === 1 ? "" : "s"} ago`;
@@ -40,6 +42,7 @@ export default function NotificationBell({ className }) {
   const { notifications, unreadCount, markAsRead } = useNotifications();
   const { supported: pushSupported, subscribed: pushSubscribed, isLoading: pushLoading, subscribe: pushSubscribe, unsubscribe: pushUnsubscribe } = usePushNotifications();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   // Radix's MenuItem closes the whole dropdown synchronously, in the same
@@ -99,6 +102,8 @@ export default function NotificationBell({ className }) {
       const target = pendingNavRef.current;
       pendingNavRef.current = null;
       router.push(target);
+      // Clicking through to the page you're already on doesn't reload it.
+      refreshScreen(queryClient);
     } else if (pendingScrollRef.current) {
       const hash = pendingScrollRef.current;
       pendingScrollRef.current = null;

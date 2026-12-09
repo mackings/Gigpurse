@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { openRealtimeSocket } from "@/lib/ws";
+import { refreshScreen } from "@/lib/query-client";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import {
   AlertDialog,
@@ -121,8 +122,13 @@ export function RealtimeProvider({ children }) {
     userIdRef.current = user?.id;
   }, [user?.id]);
 
+  // Keyed on who is signed in, not just whether someone is: signing in to
+  // another account on the same browser must drop the old connection,
+  // otherwise messages go out as (and alerts keep arriving for) the
+  // previous account.
+  const sessionUserId = isAuthenticated ? user?.id : null;
   useEffect(() => {
-    if (!isAuthenticated) return undefined;
+    if (!sessionUserId) return undefined;
     let stopped = false;
     let reconnectTimer;
 
@@ -239,19 +245,10 @@ export function RealtimeProvider({ children }) {
           if (bookingMatch) {
             queryClient.invalidateQueries({ queryKey: ["direct-hire", bookingMatch[1]] });
           }
-          queryClient.invalidateQueries({ queryKey: ["wallet"] });
-          queryClient.invalidateQueries({ queryKey: ["wallet-transactions"] });
-          // Any notification can mean a list the user is already looking at
-          // (booking requests, contracts, disputes, jobs) is now stale — a
-          // notification's own deep-link often points at a page that's
-          // already open, and navigating to an already-open URL doesn't
-          // remount/refetch it. Invalidating here is cheap: React Query only
-          // actually refetches queries that are currently mounted somewhere.
-          queryClient.invalidateQueries({ queryKey: ["direct-hires"] });
-          queryClient.invalidateQueries({ queryKey: ["contracts"] });
-          queryClient.invalidateQueries({ queryKey: ["talent-dashboard"] });
-          queryClient.invalidateQueries({ queryKey: ["disputes"] });
-          queryClient.invalidateQueries({ queryKey: ["jobs"] });
+          // Anything on screen may now be stale (new applicant, gig edited,
+          // payment landed): refresh whatever is showing, not a fixed list
+          // of pages that's easy to forget to extend.
+          refreshScreen(queryClient);
         } else if (envelope.type === "error") {
           setSendError(typeof envelope.data === "string" ? envelope.data : "Something went wrong sending that message.");
         }
@@ -268,8 +265,11 @@ export function RealtimeProvider({ children }) {
       setConnected(false);
       pendingQueueRef.current = [];
       setPendingSendCount(0);
+      // Unread counts belong to the account that's leaving.
+      setUnreadByPartner({});
+      setUnreadByDispute({});
     };
-  }, [isAuthenticated, queryClient]);
+  }, [sessionUserId, queryClient]);
 
   const sendChatMessage = useCallback((recvId, content) => {
     const payload = JSON.stringify({ recv_id: recvId, content });

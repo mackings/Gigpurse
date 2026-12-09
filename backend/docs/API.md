@@ -582,6 +582,37 @@ Response `200`: the updated `Job`.
 
 Status codes: `200`, `400`, `401`, `403`.
 
+### `PUT /jobs/applications/mine`
+
+Lets a talent change the proposal or bid on their own application while the
+client hasn't decided on it (`pending` or `shortlisted`) and the gig is still
+`open`. Sets `edited_at`. The client is notified ("Application updated").
+
+Auth: required, role `musician`, must be the applicant.
+
+Body: `{"application_id": "...", "proposal": "...", "price_bid": 45000}`.
+
+Response `200`: the updated `JobApplication`.
+
+Status codes: `200`, `400` (not changeable any more, or a missing proposal or
+zero bid), `401`, `403`.
+
+### `POST /jobs/applications/withdraw`
+
+Takes back an application under the same conditions as editing. Its status
+becomes `withdrawn`: it disappears from the client's applicant list and from
+`application_count`, and the talent can apply to the gig again while it's
+open. The client is notified ("Application withdrawn"). Once the client has
+picked the talent it's a contract, so this fails with `400`.
+
+Auth: required, role `musician`, must be the applicant.
+
+Body: `{"application_id": "..."}`.
+
+Response `200`: the `JobApplication`, with `status: "withdrawn"`.
+
+Status codes: `200`, `400`, `401`, `403`.
+
 ### `GET /jobs`
 
 Lists jobs or fetches one job by ID.
@@ -739,7 +770,7 @@ Modes:
 | Query | Behavior |
 | --- | --- |
 | `job_id=<id>` | Client who owns the job gets applications for that job. |
-| no `job_id` | Musician gets their own applications. |
+| no `job_id` | Musician gets their own applications, including `withdrawn` ones, each with a `job` summary (`id`, `title`, `client_id`, `status`, `budget`). The client's list (with `job_id`) leaves withdrawn applications out. |
 
 Response `200`: array of `JobApplication`. When fetched by the owning client (`job_id` mode), each entry also carries an `applicant` object — `{name, location, rating, review_count, genres, instruments}`, computed from the applicant's profile and reviews, best-effort.
 

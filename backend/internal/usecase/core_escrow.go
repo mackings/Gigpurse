@@ -461,6 +461,16 @@ func (u *milestoneUsecase) beginCore(ctx context.Context, a *domain.EscrowAgreem
 			return fmt.Errorf("couldn't record that, so nothing has moved: %w", err)
 		}
 	}
+	// Only the call that moved the milestone gets here, so this is sent once.
+	// The matching "completed" message comes from settleCore when the bank
+	// transfer lands.
+	if intent == domain.IntentRelease {
+		u.notify(ctx, a.CounterpartyUserID, "Payout started",
+			fmt.Sprintf("%s for '%s' is on its way to your bank account. We'll tell you when it arrives.", formatNaira(a.AmountNaira), m.Title), a.ContractID)
+	} else {
+		u.notify(ctx, a.InitiatorUserID, "Refund started",
+			fmt.Sprintf("%s for '%s' is on its way back to your bank account. We'll tell you when it arrives.", formatNaira(a.RefundTotal()), m.Title), a.ContractID)
+	}
 	return nil
 }
 
@@ -683,14 +693,14 @@ func (u *milestoneUsecase) settleCore(ctx context.Context, a *domain.EscrowAgree
 	}
 	log.Printf("trustcore %s: %s", reference, final)
 	if outcome == domain.IntentRelease {
-		u.notify(ctx, a.CounterpartyUserID, "You've been paid",
-			fmt.Sprintf("%s for '%s' has been sent to your bank account.", formatNaira(a.AmountNaira), m.Title), a.ContractID)
+		u.notify(ctx, a.CounterpartyUserID, "Payout completed",
+			fmt.Sprintf("%s for '%s' has arrived in your bank account.", formatNaira(a.AmountNaira), m.Title), a.ContractID)
 		u.notify(ctx, a.InitiatorUserID, "Payment complete",
 			fmt.Sprintf("The talent has been paid for '%s'.", m.Title), a.ContractID)
 		return
 	}
-	u.notify(ctx, a.InitiatorUserID, "Refund sent",
-		fmt.Sprintf("Your refund of %s for '%s' has been sent to your bank account.", formatNaira(a.RefundTotal()), m.Title), a.ContractID)
+	u.notify(ctx, a.InitiatorUserID, "Refund completed",
+		fmt.Sprintf("Your refund of %s for '%s' has arrived in your bank account.", formatNaira(a.RefundTotal()), m.Title), a.ContractID)
 	if m.EscrowReference == reference {
 		u.notify(ctx, a.CounterpartyUserID, "Milestone payment refunded",
 			fmt.Sprintf("The payment for '%s' was returned to the client.", m.Title), a.ContractID)
