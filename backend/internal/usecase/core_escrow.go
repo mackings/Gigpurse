@@ -160,6 +160,9 @@ func (u *milestoneUsecase) fundCore(ctx context.Context, contract *domain.Contra
 			AmountNaira: amount, PlatformFeeNaira: fee,
 			Provider: domain.ProviderCore, Status: "PENDING", PayoutStatus: "NONE", RefundStatus: "NONE",
 		}
+		if len(m.Stages) > 0 && m.DisputeID == "" {
+			a.Stages = escrowStages(m.Stages, amount)
+		}
 		if err := u.escrowRepo.Create(ctx, a); err != nil {
 			return "", "", fmt.Errorf("failed to record the payment: %w", err)
 		}
@@ -186,6 +189,9 @@ func (u *milestoneUsecase) fundCore(ctx context.Context, contract *domain.Contra
 	}
 	if a.PlatformFeeNaira > 0 {
 		in.MerchantCharge = paypetal.FormatAmount(a.PlatformFeeNaira)
+	}
+	for _, s := range a.Stages {
+		in.Milestones = append(in.Milestones, paypetal.TrustCoreMilestoneInput{Amount: paypetal.FormatAmount(s.Amount), Description: s.Title})
 	}
 	checkout, err := u.client.CreateTrustCore(ctx, in)
 	if outcomeUnknown(err) {
@@ -445,6 +451,17 @@ func (u *milestoneUsecase) RuleCore(ctx context.Context, milestoneID string, toT
 // out of from wins, so a release, a refund and a dispute can't all happen.
 // From here the system sees it through: nobody has to press anything again.
 func (u *milestoneUsecase) beginCore(ctx context.Context, a *domain.EscrowAgreement, m *domain.Milestone, from, intent string) error {
+	if fresh, err := u.escrowRepo.GetByReference(ctx, a.ReferenceID); err == nil {
+		a = fresh
+	}
+	if intent == domain.IntentRefund && a.StagesReleased() {
+		return errors.New("part of this payment has already been released to the talent, so PayPetal can't refund the rest — it can only be released")
+	}
+	for i, s := range a.Stages {
+		if s.Status == "PROCESSING" || (s.Status == "PENDING" && i < a.StagesWanted) {
+			return fmt.Errorf("'%s' is on its way to the talent's bank — try again once it arrives", s.Title)
+		}
+	}
 	won, err := u.milestoneRepo.CompareAndSwapStatus(ctx, m.ID, from, movingStatus(intent))
 	if err != nil {
 		return err
@@ -564,6 +581,10 @@ func (u *milestoneUsecase) moveCore(ctx context.Context, reference string) {
 		return
 	}
 
+	if len(a.Stages) > 0 && a.Intent == "" {
+		u.moveStages(ctx, a)
+		return
+	}
 	switch {
 	case tc.PayoutStatus == "COMPLETED":
 		u.settleCore(ctx, a, domain.IntentRelease)
@@ -652,6 +673,14 @@ func (u *milestoneUsecase) settleCore(ctx context.Context, a *domain.EscrowAgree
 		{ID: reference + ":escrow_release", UserID: a.InitiatorUserID, Type: "escrow_release", Amount: a.AmountNaira, Description: "Payment released: " + m.Title},
 		{ID: reference + ":payment_received", UserID: a.CounterpartyUserID, Type: "payment_received", Amount: a.AmountNaira, Description: "Payment received: " + m.Title},
 	}
+	if len(a.Stages) > 0 {
+		// Each stage is recorded on its own, with the same IDs as when it
+		// arrived by itself, so nothing is counted twice.
+		entries = nil
+		for i := range a.Stages {
+			entries = append(entries, stageEntries(a, m, i)...)
+		}
+	}
 	if outcome == domain.IntentRefund {
 		final = "refunded"
 		entries = []*domain.Transaction{
@@ -692,6 +721,13 @@ func (u *milestoneUsecase) settleCore(ctx context.Context, a *domain.EscrowAgree
 		return
 	}
 	log.Printf("trustcore %s: %s", reference, final)
+	if outcome == domain.IntentRelease && len(a.Stages) > 0 {
+		u.notify(ctx, a.CounterpartyUserID, "All stages paid",
+			fmt.Sprintf("Every stage of '%s' has now been paid to your bank account, %s in all.", m.Title, formatNaira(a.AmountNaira)), a.ContractID)
+		u.notify(ctx, a.InitiatorUserID, "Payment complete",
+			fmt.Sprintf("Every stage of '%s' has been paid to the talent.", m.Title), a.ContractID)
+		return
+	}
 	if outcome == domain.IntentRelease {
 		u.notify(ctx, a.CounterpartyUserID, "Payout completed",
 			fmt.Sprintf("%s for '%s' has arrived in your bank account.", formatNaira(a.AmountNaira), m.Title), a.ContractID)
@@ -785,7 +821,8 @@ func feeTaken(expected float64, tc *paypetal.TrustCore) float64 {
 // from then on the amounts must match exactly.
 func coreMismatch(a *domain.EscrowAgreement, tc *paypetal.TrustCore) string {
 	expected := a.AmountNaira
-	if a.Status == "PENDING" && feeTaken(a.AmountNaira, tc) > 0 {
+	if (a.Status == "PENDING" && feeTaken(a.AmountNaira, tc) > 0) || a.StagesReleased() {
+		// PayPetal may count paid-out stages out of what it reports holding.
 		expected = tc.Amount
 	}
 	switch {

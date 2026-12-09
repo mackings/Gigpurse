@@ -50,6 +50,8 @@ export default function EscrowHoldingsList({ holdings, onRequestRefund }) {
                 </span>
               ) : h.disputed ? (
                 <span className="text-xs font-medium text-rose-600 dark:text-rose-400">Under dispute</span>
+              ) : h.refundable === false ? (
+                <span className="text-xs font-medium text-muted-foreground">Part released</span>
               ) : (
                 <ReleaseCodeDialog
                   title="Request a refund?"

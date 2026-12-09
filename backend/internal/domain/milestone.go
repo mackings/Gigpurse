@@ -75,6 +75,25 @@ type Milestone struct {
 	// after 48h if the client hasn't acted (released, refunded, or
 	// disputed) by then. See MilestoneUsecase.RequestRelease.
 	ReleaseRequestedAt *time.Time `json:"release_requested_at,omitempty" bson:"release_requested_at,omitempty"`
+
+	// Stages splits the payment into parts the client releases one at a
+	// time, in order. Chosen before the client pays; their amounts add up to
+	// Amount. Empty for a payment released all at once.
+	Stages []PaymentStage `json:"stages,omitempty" bson:"stages,omitempty"`
+	// CanSplit is set when listed: the client can still split this payment
+	// into stages (it's agreed, and no checkout has been opened).
+	CanSplit bool `json:"can_split,omitempty" bson:"-"`
+}
+
+// PaymentStage is one part of a staged payment. Title and Amount are agreed
+// before paying; Status and Paid are filled in when listed, from the escrow:
+// Status is "held", "releasing", "released" or "failed" (being retried), and
+// Paid is what the talent receives for it.
+type PaymentStage struct {
+	Title  string  `json:"title" bson:"title"`
+	Amount float64 `json:"amount" bson:"amount"`
+	Status string  `json:"status,omitempty" bson:"-"`
+	Paid   float64 `json:"paid,omitempty" bson:"-"`
 }
 
 // MilestoneHoldsMoney reports whether a milestone in this status still has
@@ -165,6 +184,13 @@ type MilestoneUsecase interface {
 	// emails them, which does one thing only: SendMilestoneReleaseCode's
 	// works with Release, SendReleaseCode's with RequestRefund.
 	SendMilestoneReleaseCode(ctx context.Context, contractID, milestoneID, userID string) error
+	// SetStages splits an unpaid payment into stages released one at a time
+	// (or, with none, back into one). Only the client, before paying.
+	SetStages(ctx context.Context, contractID, milestoneID, userID string, stages []PaymentStage) (*Milestone, error)
+	// SendStageReleaseCode emails the client a code for the next stage, and
+	// ReleaseStage uses it to send that stage to the talent.
+	SendStageReleaseCode(ctx context.Context, contractID, milestoneID, userID string) error
+	ReleaseStage(ctx context.Context, contractID, milestoneID, userID, code string) (*Milestone, error)
 	SendReleaseCode(ctx context.Context, userID, referenceID string) error
 
 	// RuleCore carries out a moderator's ruling on a disputed milestone: all

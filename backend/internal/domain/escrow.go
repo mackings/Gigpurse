@@ -56,8 +56,15 @@ type EscrowAgreement struct {
 	// Intent is where the money has been told to go: "release" (the talent)
 	// or "refund" (the client). It's set once and never changed. Settled is
 	// set only when PayPetal says the money has arrived.
-	Intent  string `json:"-" bson:"intent,omitempty"`
-	Settled bool   `json:"-" bson:"settled,omitempty"`
+	Intent string `json:"-" bson:"intent,omitempty"`
+	// Stages are the parts of a staged payment as PayPetal holds them, in
+	// release order. StagesMoving is set while one is on its way to the bank
+	// (or failed and is being retried), so the reconciler keeps checking.
+	Stages []EscrowStage `json:"-" bson:"stages,omitempty"`
+	// StagesWanted is how many stages the client has released so far.
+	StagesWanted int  `json:"-" bson:"stages_wanted,omitempty"`
+	StagesMoving bool `json:"-" bson:"stages_moving,omitempty"`
+	Settled      bool `json:"-" bson:"settled,omitempty"`
 	// PaymentStatus is the checkout's last known status: PENDING, SUCCESS,
 	// FAIL, REFUND or CANCEL.
 	PaymentStatus string `json:"-" bson:"payment_status,omitempty"`
@@ -108,6 +115,30 @@ type EscrowAttention struct {
 	RetryAt     *time.Time `json:"retry_at,omitempty"`
 }
 
+// EscrowStage is one stage of a staged TrustCore payment. Amount is what the
+// talent receives for it. Status is PayPetal's: PENDING, PROCESSING,
+// COMPLETED, FAILED or REFUNDED. Started and Recorded are set once the talent
+// has been told it's on its way, and once its arrival is recorded and told.
+type EscrowStage struct {
+	PayPetalID string  `bson:"paypetal_id,omitempty"`
+	Title      string  `bson:"title"`
+	Amount     float64 `bson:"amount"`
+	Status     string  `bson:"status"`
+	Started    bool    `bson:"started,omitempty"`
+	Recorded   bool    `bson:"recorded,omitempty"`
+}
+
+// StagesReleased reports whether any stage has been paid out or is on its
+// way. PayPetal won't refund an agreement after that.
+func (a *EscrowAgreement) StagesReleased() bool {
+	for _, s := range a.Stages {
+		if s.Status != "" && s.Status != "PENDING" {
+			return true
+		}
+	}
+	return false
+}
+
 // RefundTotal is what a refund returns: what's escrowed for the talent plus
 // GigPurse's fee. PayPetal's own fee is never refunded, whether it was added
 // to the checkout or taken out of the escrowed amount.
@@ -134,7 +165,7 @@ type EscrowAgreementRepository interface {
 	// was read, and reports whether it did.
 	UpdateIfUnchanged(ctx context.Context, a *EscrowAgreement) (bool, error)
 	// ListMoving finds TrustCore agreements told to release or refund whose
-	// money hasn't arrived yet.
+	// money hasn't arrived yet, or with a stage on its way.
 	ListMoving(ctx context.Context) ([]*EscrowAgreement, error)
 	// ListNeedingAttention finds unsettled TrustCore agreements with a
 	// MoveError.

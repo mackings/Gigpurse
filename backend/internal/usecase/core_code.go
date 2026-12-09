@@ -41,6 +41,13 @@ func (u *milestoneUsecase) sendCode(ctx context.Context, a *domain.EscrowAgreeme
 	if err := coreActionable(a, m); err != nil {
 		return err
 	}
+	stageAction := ""
+	if intent == intentStage {
+		var err error
+		if stageAction, err = stageCodeAction(a); err != nil {
+			return err
+		}
+	}
 	id, now := codeID(a.ReferenceID, intent), time.Now()
 	last, err := u.codes.Get(ctx, id)
 	if err != nil {
@@ -71,8 +78,11 @@ func (u *milestoneUsecase) sendCode(ctx context.Context, a *domain.EscrowAgreeme
 	}
 
 	subject := "Your code to release a payment"
-	action := fmt.Sprintf("release %s to the talent", formatNaira(a.AmountNaira))
-	if intent == domain.IntentRefund {
+	action := fmt.Sprintf("release %s to the talent", formatNaira(unreleased(a)))
+	if intent == intentStage {
+		subject = "Your code to release a stage of a payment"
+		action = stageAction
+	} else if intent == domain.IntentRefund {
 		subject = "Your code to refund a payment"
 		action = fmt.Sprintf("refund %s to your bank account", formatNaira(a.RefundTotal()))
 	}

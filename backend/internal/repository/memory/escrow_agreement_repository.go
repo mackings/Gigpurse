@@ -123,7 +123,9 @@ func (r *escrowAgreementRepository) UpdateIfUnchanged(ctx context.Context, a *do
 }
 
 func (r *escrowAgreementRepository) ListMoving(ctx context.Context) ([]*domain.EscrowAgreement, error) {
-	return r.filter(func(a *domain.EscrowAgreement) bool { return a.IsCore() && a.Intent != "" && !a.Settled }), nil
+	return r.filter(func(a *domain.EscrowAgreement) bool {
+		return a.IsCore() && (a.Intent != "" || a.StagesMoving) && !a.Settled
+	}), nil
 }
 
 func (r *escrowAgreementRepository) ListNeedingAttention(ctx context.Context) ([]*domain.EscrowAgreement, error) {

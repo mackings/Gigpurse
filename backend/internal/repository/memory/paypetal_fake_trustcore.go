@@ -120,6 +120,11 @@ func (f *PayPetalFake) RefundTrustCore(ctx context.Context, reference string) er
 	case t.state.RefundStatus == "COMPLETED":
 		return &paypetal.APIError{HTTPStatus: 400, Code: "already_refunded", Message: "This agreement has already been refunded."}
 	}
+	for _, st := range f.stages(reference) {
+		if st.Status != "PENDING" {
+			return &paypetal.APIError{HTTPStatus: 400, Code: "payout_completed", Message: "Not allowed once anything has been paid out, or while a milestone release is in progress."}
+		}
+	}
 	// It goes to the client's bank, which takes time.
 	if f.linked[t.state.PayerID] == "" {
 		return &paypetal.APIError{HTTPStatus: 400, Code: "missing_payout_account", Message: "The payer does not have a payout account."}

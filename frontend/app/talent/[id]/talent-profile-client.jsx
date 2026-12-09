@@ -118,7 +118,7 @@ export default function TalentProfileClient({ id }) {
       </div>
       <div className="h-32 sm:h-40 bg-primary" style={{ backgroundImage: HERO_PATTERN }} />
       <div className={`max-w-5xl mx-auto px-4 -mt-8 sm:-mt-12 ${showMobileCta ? "pb-24 lg:pb-16" : "pb-16"}`}>
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-6">
             {/* overflow-visible overrides Card's default clipping — the avatar
                 deliberately pokes up above the card's top edge via negative

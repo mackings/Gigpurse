@@ -22,6 +22,8 @@ import {
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
 import MoneyTimeline, { jobTimeline } from "@/components/payments/MoneyTimeline";
+import StagesEditor, { defaultStages, stagesForApi, stagesProblem } from "@/components/milestones/StagesEditor";
+import { Switch } from "@/components/ui/switch";
 import { formatMoney, JOB_STATUS_LABELS } from "@/lib/utils";
 import { usePricing } from "@/hooks/use-pricing";
 import { payWithPopup } from "@/lib/payment-popup";
@@ -38,6 +40,10 @@ const APP_LABEL = {
 function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlist, onUnshortlist, isTogglingShortlist, onViewProfile }) {
   const a = app.applicant;
   const { clientRate } = usePricing();
+  // Optionally pay the bid in stages, released one at a time.
+  const [inStages, setInStages] = useState(false);
+  const [stages, setStages] = useState(() => defaultStages(app.price_bid));
+  const stageProblem = inStages ? stagesProblem(stages, app.price_bid) : null;
   return (
     <div className="p-4 rounded-xl border border-border bg-card space-y-3">
       <div className="flex items-start gap-3">
@@ -133,9 +139,25 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
                     </div>
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+                <div className="rounded-xl border border-border p-3 space-y-3">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <span>
+                      <span className="block text-sm font-medium text-foreground">Release it in stages</span>
+                      <span className="block text-xs text-muted-foreground">
+                        Pay once, then release each part as it&apos;s done. After the first release the rest can&apos;t be refunded.
+                      </span>
+                    </span>
+                    <Switch checked={inStages} onCheckedChange={setInStages} />
+                  </label>
+                  {inStages && <StagesEditor total={app.price_bid} value={stages} onChange={setStages} />}
+                </div>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Not yet</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => onHire(app)} className="gap-1.5">
+                  <AlertDialogAction
+                    onClick={() => onHire(app, inStages ? stagesForApi(stages) : null)}
+                    disabled={!!stageProblem}
+                    className="gap-1.5"
+                  >
                     <Lock className="w-3.5 h-3.5" />
                     Continue to payment
                   </AlertDialogAction>
@@ -234,7 +256,7 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
   // Hiring makes the contract and its first payment at the talent's bid,
   // then goes straight to PayPetal's checkout. If paying fails, the hire is
   // kept and can be paid or cancelled from here or the contract.
-  async function hire(app) {
+  async function hire(app, stages) {
     setHiringId(app.id);
     let stage = "hire";
     try {
@@ -242,6 +264,9 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
         async () => {
           const contract = await apiPost("/jobs/applications/accept", { application_id: app.id });
           refreshAll();
+          if (stages?.length) {
+            await apiPost("/milestones/stages", { contract_id: contract.id, milestone_id: contract.hire_milestone_id, stages });
+          }
           stage = "pay";
           return hirePaymentURL(contract);
         },

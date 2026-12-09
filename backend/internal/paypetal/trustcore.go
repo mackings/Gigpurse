@@ -27,6 +27,27 @@ type CreateTrustCoreInput struct {
 	Description    string
 	RedirectURL    string
 	Metadata       map[string]string
+	// Milestones splits Amount into stages released one at a time, in this
+	// order. Their amounts must add up exactly to Amount. Empty for one
+	// release of the whole amount.
+	Milestones []TrustCoreMilestoneInput
+}
+
+// TrustCoreMilestoneInput is one stage of an agreement, as created.
+type TrustCoreMilestoneInput struct {
+	Amount      string // naira, FormatAmount
+	Description string
+}
+
+// TrustCoreMilestone is one stage of a paid agreement. Status is PENDING,
+// PROCESSING (on its way to the bank), COMPLETED, FAILED (release it again
+// to retry) or REFUNDED.
+type TrustCoreMilestone struct {
+	ID          string  `json:"id"`
+	Description string  `json:"description"`
+	Amount      float64 `json:"amount"`
+	Sequence    int     `json:"sequence"`
+	Status      string  `json:"status"`
 }
 
 // TrustCoreCheckout is where the client pays, and what PayPetal will charge.
@@ -59,6 +80,13 @@ func (c *Client) CreateTrustCore(ctx context.Context, in CreateTrustCoreInput) (
 	if len(in.Metadata) > 0 {
 		body["metadata"] = in.Metadata
 	}
+	if len(in.Milestones) > 0 {
+		stages := make([]map[string]string, len(in.Milestones))
+		for i, m := range in.Milestones {
+			stages[i] = map[string]string{"amount": m.Amount, "description": m.Description}
+		}
+		body["milestone"] = map[string]any{"milestones": stages}
+	}
 	var out struct {
 		PaymentURL string `json:"paymentUrl"`
 		Data       struct {
@@ -75,6 +103,30 @@ func (c *Client) CreateTrustCore(ctx context.Context, in CreateTrustCoreInput) (
 		PaymentURL: out.PaymentURL, TransactionID: out.Data.TransactionID, Reference: out.Data.Reference,
 		Amount: out.Data.Amount, MerchantCharge: out.Data.OtherFee,
 	}, nil
+}
+
+// ListTrustCoreMilestones returns a paid agreement's stages in release
+// order, or none if it wasn't split.
+func (c *Client) ListTrustCoreMilestones(ctx context.Context, reference string) ([]TrustCoreMilestone, error) {
+	var out []TrustCoreMilestone
+	if err := c.do(ctx, http.MethodGet, "/api/v1/escrow/trustcore/"+url.PathEscape(reference)+"/milestones", nil, &out); err != nil {
+		return nil, notFound(err, "agreement_not_found")
+	}
+	return out, nil
+}
+
+// ReleaseTrustCoreMilestone sends one stage to the payee's bank. Stages go in
+// order (milestone_out_of_order otherwise), and a bank transfer comes back
+// PROCESSING. A FAILED stage is retried by releasing it again.
+func (c *Client) ReleaseTrustCoreMilestone(ctx context.Context, reference, milestoneID string) (*TrustCoreMilestone, error) {
+	var out struct {
+		Milestone TrustCoreMilestone `json:"milestone"`
+	}
+	path := "/api/v1/escrow/trustcore/" + url.PathEscape(reference) + "/milestones/" + url.PathEscape(milestoneID) + "/release"
+	if err := c.do(ctx, http.MethodPut, path, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out.Milestone, nil
 }
 
 // GetTransaction returns a payment's status: PENDING, SUCCESS, FAIL, REFUND

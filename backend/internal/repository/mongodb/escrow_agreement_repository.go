@@ -118,8 +118,11 @@ func (r *escrowAgreementRepository) UpdateIfUnchanged(ctx context.Context, a *do
 func (r *escrowAgreementRepository) ListMoving(ctx context.Context) ([]*domain.EscrowAgreement, error) {
 	return r.find(ctx, bson.M{
 		"provider": domain.ProviderCore,
-		"intent":   bson.M{"$in": bson.A{domain.IntentRelease, domain.IntentRefund}},
-		"settled":  bson.M{"$ne": true},
+		"$or": bson.A{
+			bson.M{"intent": bson.M{"$in": bson.A{domain.IntentRelease, domain.IntentRefund}}},
+			bson.M{"stages_moving": true},
+		},
+		"settled": bson.M{"$ne": true},
 	})
 }
 

@@ -1756,6 +1756,39 @@ Same body shape. Caller must be the contract's client. Milestone must be
 `funded`. Moves `amount` out of the client's `escrow_balance` and into the
 musician's `balance` (and `total_earned`).
 
+### Paying in stages
+
+A payment can be split into 2 to 10 stages that the client pays for once and
+releases one at a time, in order. PayPetal holds them as the milestones of one
+TrustCore agreement, so the stages are fixed once the checkout is opened, and
+once any stage has been paid out the rest can't be refunded, only released.
+
+Listed milestones carry `stages: [{title, amount, status, paid}]` (`status` is
+`held`, `releasing`, `released`, `failed` while a bank transfer is retried, or
+`refunded`; `paid` is what the talent receives for that stage) and
+`can_split: true` while the payment can still be split.
+
+#### `POST /milestones/stages`
+
+Body: `{"contract_id", "milestone_id", "stages": [{"title": "Deposit", "amount": 200}, ...]}`.
+Client only; the milestone must be `accepted` with no checkout opened yet.
+Amounts must add up to the agreed `amount`. An empty `stages` puts it back as
+one payment. The talent is notified ("Payment split into stages").
+
+#### `POST /milestones/stages/code`
+
+Body: `{"contract_id", "milestone_id"}`. Emails the client a code for the next
+stage. Fails with `400` if the payment isn't split, a stage is still on its
+way, or every stage is paid.
+
+#### `POST /milestones/stages/release`
+
+Body: `{"contract_id", "milestone_id", "code"}`. Releases the next stage to the
+talent's bank. The talent is told "Payout started", then "Payout completed"
+when it arrives; after the last stage the milestone becomes `released` and
+the talent is told "All stages paid". `409 release_code_required` without a
+code.
+
 Status codes across all milestone endpoints: `200`/`201`, `400`
 (validation/authorization/state errors, e.g. wrong party, wrong status,
 insufficient balance), `401`, `405`.

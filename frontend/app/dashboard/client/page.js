@@ -63,8 +63,10 @@ export default function ClientDashboard() {
           <StatCard icon={Star} label="Completed" value={completedContracts.length} color="bg-emerald-500" />
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-8">
-          <div>
+        {/* grid-cols-1 (minmax(0, 1fr)) lets a column shrink to the screen on
+            phones; a bare grid column grows to fit its widest card instead. */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="min-w-0">
             <h2 className="font-semibold text-foreground mb-4">Your job postings</h2>
             {jobsLoading ? (
               <Loader2 className="w-6 h-6 animate-spin text-primary" />

@@ -38,6 +38,8 @@ type API interface {
 	RefundTrustCore(ctx context.Context, reference string) error
 
 	CreateTrustCore(ctx context.Context, in CreateTrustCoreInput) (*TrustCoreCheckout, error)
+	ListTrustCoreMilestones(ctx context.Context, reference string) ([]TrustCoreMilestone, error)
+	ReleaseTrustCoreMilestone(ctx context.Context, reference, milestoneID string) (*TrustCoreMilestone, error)
 	GetTransaction(ctx context.Context, reference string) (status string, err error)
 }
 

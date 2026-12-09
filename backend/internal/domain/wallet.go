@@ -68,6 +68,9 @@ type EscrowHolding struct {
 	// platform fee the client paid on top of it.
 	RefundAmount float64 `json:"refund_amount"`
 	Disputed     bool    `json:"disputed"`
+	// Refundable is false once part of a staged payment has been released:
+	// PayPetal won't refund the rest.
+	Refundable bool `json:"refundable"`
 	// Moving is "release" or "refund" while the money is on its way.
 	Moving    string    `json:"moving,omitempty"`
 	CreatedAt time.Time `json:"created_at"`

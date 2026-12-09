@@ -39,6 +39,11 @@ type PayPetalFake struct {
 	CreateErr error
 	moveErr   error
 	moveDone  bool
+
+	// Stages of paid agreements (paypetal_fake_stages.go), and how many
+	// stage releases were started.
+	stageState    map[string][]paypetal.TrustCoreMilestone
+	StageReleases int
 }
 
 func NewPayPetalFake() *PayPetalFake {

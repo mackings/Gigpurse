@@ -116,9 +116,10 @@ func (u *walletUsecase) ListEscrowHoldings(ctx context.Context, userID string) (
 			ScopeType:        a.ScopeType,
 			Title:            title,
 			CounterpartyName: counterpartyName,
-			Amount:           a.AmountNaira,
+			Amount:           unreleased(a),
 			RefundAmount:     a.RefundTotal(),
 			Disputed:         disputed,
+			Refundable:       !a.StagesReleased(),
 			Moving:           a.Intent,
 			CreatedAt:        a.CreatedAt,
 		})

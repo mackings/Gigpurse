@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"gigpurse/internal/domain"
 	"gigpurse/internal/usecase"
@@ -29,6 +30,9 @@ func (h *MilestoneHandler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/milestones/fund/finalize", JWTMiddleware(h.FinalizeFund))
 	mux.HandleFunc("/milestones/release", JWTMiddleware(h.Release))
 	mux.HandleFunc("POST /milestones/release/code", JWTMiddleware(h.SendReleaseCode))
+	mux.HandleFunc("POST /milestones/stages", JWTMiddleware(h.SetStages))
+	mux.HandleFunc("POST /milestones/stages/code", JWTMiddleware(h.SendStageReleaseCode))
+	mux.HandleFunc("POST /milestones/stages/release", JWTMiddleware(h.ReleaseStage))
 	mux.HandleFunc("/milestones/cancel", JWTMiddleware(h.Cancel))
 	mux.HandleFunc("/milestones/request-release", JWTMiddleware(h.RequestRelease))
 	mux.HandleFunc("GET /admin/escrow/attention", JWTMiddleware(h.EscrowAttention))
@@ -367,4 +371,75 @@ func (h *MilestoneHandler) SendReleaseCode(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	respondSuccess(w, http.StatusOK, "code sent to your email", nil)
+}
+
+// SetStages splits an unpaid payment into stages released one at a time.
+func (h *MilestoneHandler) SetStages(w http.ResponseWriter, r *http.Request) {
+	userID, _, ok := GetUserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	var req struct {
+		ContractID  string                `json:"contract_id"`
+		MilestoneID string                `json:"milestone_id"`
+		Stages      []domain.PaymentStage `json:"stages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusBadRequest, "invalid_request_body", "invalid request body")
+		return
+	}
+	m, err := h.milestoneUsecase.SetStages(r.Context(), req.ContractID, req.MilestoneID, userID, req.Stages)
+	if err != nil {
+		status := http.StatusBadRequest
+		if strings.HasPrefix(err.Error(), "unauthorized") {
+			status = http.StatusForbidden
+		}
+		respondError(w, status, "stages_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "stages saved", m)
+}
+
+// SendStageReleaseCode emails the client a code for the next stage.
+func (h *MilestoneHandler) SendStageReleaseCode(w http.ResponseWriter, r *http.Request) {
+	userID, _, ok := GetUserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	var req milestoneActionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusBadRequest, "invalid_request_body", "invalid request body")
+		return
+	}
+	if err := h.milestoneUsecase.SendStageReleaseCode(r.Context(), req.ContractID, req.MilestoneID, userID); err != nil {
+		respondError(w, http.StatusBadRequest, "release_code_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "code sent to your email", nil)
+}
+
+// ReleaseStage sends the next stage of a payment to the talent, with the code.
+func (h *MilestoneHandler) ReleaseStage(w http.ResponseWriter, r *http.Request) {
+	userID, _, ok := GetUserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	var req milestoneActionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondError(w, http.StatusBadRequest, "invalid_request_body", "invalid request body")
+		return
+	}
+	m, err := h.milestoneUsecase.ReleaseStage(r.Context(), req.ContractID, req.MilestoneID, userID, req.Code)
+	if err != nil {
+		if errors.Is(err, usecase.ErrReleaseCodeRequired) {
+			respondError(w, http.StatusConflict, "release_code_required", err.Error())
+			return
+		}
+		respondError(w, http.StatusBadRequest, "stage_release_failed", err.Error())
+		return
+	}
+	respondSuccess(w, http.StatusOK, "stage released", m)
 }

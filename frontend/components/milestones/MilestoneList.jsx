@@ -17,13 +17,14 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Lock, CheckCircle2, Check, X, RefreshCw, Loader2, Undo2, Ban, BellRing, ShieldAlert } from "lucide-react";
+import { Lock, CheckCircle2, Check, X, RefreshCw, Loader2, Undo2, Ban, BellRing, ShieldAlert, Layers } from "lucide-react";
 import { toast } from "sonner";
 import { formatMoney } from "@/lib/utils";
 import { openPaymentPopup } from "@/lib/payment-popup";
 import { hireErrorMessage } from "@/lib/hire-payment";
 import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
 import MilestoneCounterModal from "@/components/milestones/MilestoneCounterModal";
+import SplitStagesDialog from "@/components/milestones/SplitStagesDialog";
 
 // What each status is called on the card.
 const STATUS_LABEL = {
@@ -38,6 +39,42 @@ const STATUS_LABEL = {
   cancelled: "Cancelled",
   rejected: "Declined",
 };
+
+const STAGE_LABEL = { held: "In escrow", releasing: "On its way", released: "Paid out", failed: "Retrying", refunded: "Refunded" };
+const STAGE_TONE = {
+  held: "bg-muted text-muted-foreground",
+  releasing: "bg-status-info/10 text-status-info",
+  released: "bg-status-success/10 text-status-success",
+  failed: "bg-status-warning/10 text-status-warning",
+  refunded: "bg-muted text-muted-foreground",
+};
+
+// The stages of a payment, in the order they're released.
+function StageList({ milestone }) {
+  return (
+    <ol className="rounded-xl border border-border divide-y divide-border">
+      {milestone.stages.map((s, i) => (
+        <li key={i} className="flex items-center justify-between gap-3 px-3 py-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-5 h-5 rounded-full bg-muted text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums">{i + 1}</span>
+            <span className="text-sm text-foreground break-words min-w-0">{s.title}</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {s.status && <span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STAGE_TONE[s.status] || STAGE_TONE.held}`}>{STAGE_LABEL[s.status] || s.status}</span>}
+            <span className="text-sm font-semibold text-foreground tabular-nums">{formatMoney(s.amount)}</span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// The next stage the client can release, or why they can't yet.
+function nextStage(m) {
+  const i = (m.stages || []).findIndex((s) => s.status !== "released");
+  if (i < 0) return null;
+  return { index: i, stage: m.stages[i], busy: m.stages[i].status === "releasing" || m.stages[i].status === "failed" };
+}
 
 // moneyNote says, in one sentence, where this payment's money is and what
 // happens next, from the reader's side.
@@ -55,10 +92,25 @@ function moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, cli
           ? `A moderator ordered this payment. You pay ${formatMoney(m.amount)} with no GigPurse fee (PayPetal may add a processing fee at checkout), and it goes straight to the talent.`
           : `A moderator ordered this payment. You'll receive the full ${formatMoney(m.amount)} once the client pays.`;
       }
+      if (m.stages?.length && !client) {
+        return `Waiting for the client to pay. Don't start until it's in escrow. It's paid to you in ${m.stages.length} stages, ${formatMoney(talentShare)} in all.`;
+      }
       return client
-        ? `${isHire ? "Pay to confirm the hire. " : ""}You pay ${formatMoney(m.amount * (1 + clientRate))} (the agreed price plus GigPurse's ${Math.round(clientRate * 100)}% fee). PayPetal may add a processing fee at checkout. It stays in escrow until you release it.`
+        ? `${isHire ? "Pay to confirm the hire. " : ""}${m.stages?.length ? `You'll release it in ${m.stages.length} stages. ` : ""}You pay ${formatMoney(m.amount * (1 + clientRate))} (the agreed price plus GigPurse's ${Math.round(clientRate * 100)}% fee). PayPetal may add a processing fee at checkout. It stays in escrow until you release it.`
         : `Waiting for the client to pay. Don't start until it's in escrow. You'll receive ${formatMoney(talentShare)} when it's released.`;
     case "funded":
+      if (m.stages?.length) {
+        const left = m.stages.filter((s) => s.status !== "released");
+        const held = left.reduce((n, s) => n + (s.paid || 0), 0);
+        if (left.length === 1) {
+          return client
+            ? `${formatMoney(held)} is held in escrow for the last stage. Release it when that part of the work is done; it goes straight to the talent's bank.`
+            : `${formatMoney(held)} is held in escrow for you for the last stage. It's paid to your bank when the client releases it.`;
+        }
+        return client
+          ? `${formatMoney(held)} is held in escrow across ${left.length} stages. Release each one when that part of the work is done; it goes straight to the talent's bank.`
+          : `${formatMoney(held)} is held in escrow for you across ${left.length} stages. Each is paid to your bank when the client releases it.`;
+      }
       return client
         ? `${formatMoney(talentShare)} is held in escrow. Release it when you're happy with the work; it goes straight to the talent's bank.${m.release_requested_at ? " The talent has asked you to release it." : ""}`
         : `${formatMoney(talentShare)} is held in escrow for you. It's paid to your bank when the client releases it.`;
@@ -185,6 +237,8 @@ export default function MilestoneList({
 
             <MoneyTimeline {...timeline} />
 
+            {m.stages?.length > 0 && <StageList milestone={m} />}
+
             <p className="text-sm text-muted-foreground leading-relaxed">
               {moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, clientRate })}
             </p>
@@ -231,6 +285,18 @@ export default function MilestoneList({
                   Withdraw
                 </Button>
               )}
+              {role === "client" && m.status === "accepted" && m.can_split && (
+                <SplitStagesDialog
+                  milestone={m}
+                  onSaved={() => onRefresh?.(m)}
+                  trigger={
+                    <Button size="sm" variant="outline" disabled={cardPending} className="gap-1.5">
+                      <Layers className="w-3.5 h-3.5" />
+                      {m.stages?.length ? "Change stages" : "Split into stages"}
+                    </Button>
+                  }
+                />
+              )}
               {role === "client" && m.status === "accepted" && (
                 <Button
                   size="sm"
@@ -242,7 +308,33 @@ export default function MilestoneList({
                   {isHire ? "Pay to confirm hire" : "Pay into escrow"}
                 </Button>
               )}
-              {role === "client" && m.status === "funded" && (
+              {role === "client" && m.status === "funded" && m.stages?.length > 0 && (() => {
+                const next = nextStage(m);
+                if (!next) return null;
+                if (next.busy) {
+                  return <span className="text-xs font-medium text-status-info">Stage {next.index + 1} is on its way to the talent&apos;s bank</span>;
+                }
+                return (
+                  <ReleaseCodeDialog
+                    title={`Release stage ${next.index + 1} of ${m.stages.length}?`}
+                    description={`${formatMoney(next.stage.paid)} for '${next.stage.title}' goes straight to the talent's bank account. GigPurse emails you a code to confirm it. This can't be undone, and once a stage is released the rest of this payment can't be refunded.`}
+                    confirmLabel="Release stage"
+                    successMessage={`Stage ${next.index + 1} released. It's on its way to the talent's bank.`}
+                    onSendCode={() => apiPost("/milestones/stages/code", { contract_id: m.contract_id, milestone_id: m.id })}
+                    onConfirm={async (code) => {
+                      await apiPost("/milestones/stages/release", { contract_id: m.contract_id, milestone_id: m.id, code });
+                      onRefresh?.(m);
+                    }}
+                    trigger={
+                      <Button size="sm" disabled={cardPending} className="gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Release stage {next.index + 1}
+                      </Button>
+                    }
+                  />
+                );
+              })()}
+              {role === "client" && m.status === "funded" && !(m.stages?.length > 0) && (
                 <ReleaseCodeDialog
                   title="Release this payment?"
                   description={`${formatMoney(talentShare)} goes straight to the talent's bank account for '${m.title}'. GigPurse emails you a code to confirm it. This can't be undone.`}

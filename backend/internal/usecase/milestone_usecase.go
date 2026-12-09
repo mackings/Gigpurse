@@ -497,6 +497,7 @@ func (u *milestoneUsecase) List(ctx context.Context, contractID, requesterID, re
 	}
 	for _, m := range milestones {
 		m.ConfirmsHire = m.ID == contract.HireMilestoneID
+		u.showStages(ctx, m)
 	}
 	return milestones, nil
 }
