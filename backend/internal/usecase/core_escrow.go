@@ -582,7 +582,16 @@ func (u *milestoneUsecase) moveCore(ctx context.Context, reference string) {
 	}
 
 	if len(a.Stages) > 0 && a.Intent == "" {
-		u.moveStages(ctx, a)
+		// Records each stage that has arrived (and settles once they all
+		// have)...
+		u.moveStages(ctx, a, tc.PayoutStatus)
+		// ...or, when the last one went out as "everything still held",
+		// settles once PayPetal says that arrived.
+		if tc.PayoutStatus == "COMPLETED" {
+			if fresh, err := u.escrowRepo.GetByReference(ctx, reference); err == nil {
+				u.settleCore(ctx, fresh, domain.IntentRelease)
+			}
+		}
 		return
 	}
 	switch {

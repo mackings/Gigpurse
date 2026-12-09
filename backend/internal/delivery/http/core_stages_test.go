@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"gigpurse/internal/domain"
+	"gigpurse/internal/paypetal"
 )
 
 // A payment split into stages: agreed and paid once, released a stage at a
@@ -170,4 +171,54 @@ func TestStages_UntouchedStagesCanStillBeRefundedOrReleasedWhole(t *testing.T) {
 	// A whole payment can't be released stage by stage.
 	plain, _ := f.fundedMilestone(200)
 	f.post("/milestones/stages/code", f.clientTok, f.body(plain), http.StatusBadRequest, nil)
+}
+
+// Live, PayPetal took its fee out of the escrow (feePayer MERCHANT) after the
+// stages were fixed, so the last stage was more than what was left and PayPetal
+// refused it ("Unable to debit TrustCore wallet"). The rest goes as one payout.
+func TestStages_LastStageGetsWhatsLeftWhenPayPetalTookItsFee(t *testing.T) {
+	f := newCoreFixture(t)
+	pp := f.app.paypetal
+	id := f.acceptedMilestone(500)
+	f.setStages(id, http.StatusOK, "Deposit", 200, "Balance", 300)
+	ref := f.startFunding(id)
+	pp.PayCore(ref)
+	pp.ChangeCore(ref, func(c *paypetal.TrustCore) { c.Amount, c.FeePayer = 443.25, "MERCHANT" })
+	f.webhook(ref)
+	f.status(id, "funded")
+	if s := f.stages(id); s[0].Paid != 180 || s[1].Paid != 263.25 {
+		t.Fatalf("the last stage should show what's left, got %+v", s)
+	}
+
+	f.releaseStage(id, http.StatusOK)
+	pp.SettleStage(ref, 1, "COMPLETED")
+	f.webhook(ref)
+
+	f.releaseStage(id, http.StatusOK)
+	if pp.Completes != 1 {
+		t.Fatalf("the short last stage should go as 'everything still held', got %d completes", pp.Completes)
+	}
+	f.webhook(ref)
+	f.reconcile()
+	if pp.Completes != 1 {
+		t.Fatal("it must not be sent twice while on its way")
+	}
+	if s := f.stages(id); s[1].Status != "releasing" {
+		t.Fatalf("stage 2 should show on its way, got %+v", s)
+	}
+	pp.SettleTransfer(ref, "COMPLETED")
+	for range 3 {
+		f.webhook(ref)
+		f.reconcile()
+	}
+	f.status(id, "released")
+	if n, total := f.entries(f.musicianTok, "payment_received", ref); n != 2 || total != 443.25 {
+		t.Fatalf("expected ₦443.25 over two stages, got %d totalling %v", n, total)
+	}
+	if f.notified(f.musicianTok, "Payout started") != 2 || f.notified(f.musicianTok, "All stages paid") != 1 {
+		t.Fatal("expected each stage started once and one 'all paid'")
+	}
+	if got := f.attention(); len(got) != 0 {
+		t.Fatalf("nothing should be left for an admin, got %+v", got)
+	}
 }

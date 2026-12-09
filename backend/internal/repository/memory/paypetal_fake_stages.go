@@ -73,6 +73,17 @@ func (f *PayPetalFake) ReleaseTrustCoreMilestone(ctx context.Context, reference,
 		if f.linked[t.state.CustomerID] == "" {
 			return nil, &paypetal.APIError{HTTPStatus: 400, Code: "missing_payout_account", Message: "The receiver does not have a payout account."}
 		}
+		// What live PayPetal says when it took its fee out of the escrow and a
+		// stage is now more than what's left.
+		held := t.state.Amount
+		for _, done := range stages {
+			if done.Status == "COMPLETED" {
+				held -= done.Amount
+			}
+		}
+		if s.Amount > held+0.001 {
+			return nil, &paypetal.APIError{HTTPStatus: 400, Message: "Unable to debit TrustCore wallet. Contact support."}
+		}
 		if err := f.move(func() {
 			f.StageReleases++
 			s.Status = "PROCESSING"

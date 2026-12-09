@@ -122,6 +122,27 @@ func escrowStages(stages []domain.PaymentStage, escrowed float64) []domain.Escro
 	return out
 }
 
+// stageAmount is what the talent gets for stage i. The last stage gets what's
+// left: if PayPetal took its fee out of the escrow, that's less than the
+// amount the stage was created with, and PayPetal can't send the full stage.
+func stageAmount(a *domain.EscrowAgreement, i int) float64 {
+	if i < len(a.Stages)-1 {
+		return a.Stages[i].Amount
+	}
+	left := a.AmountNaira
+	for j := 0; j < i; j++ {
+		left -= a.Stages[j].Amount
+	}
+	return toKobo(left)
+}
+
+// lastStageShort reports whether stage i is the last one and PayPetal holds
+// less than its full amount, so it has to be sent with "complete" (everything
+// still held) instead of releasing the stage itself.
+func lastStageShort(a *domain.EscrowAgreement, i int) bool {
+	return i == len(a.Stages)-1 && stageAmount(a, i) < a.Stages[i].Amount-0.005
+}
+
 // nextStage is the first stage not yet paid out.
 func nextStage(a *domain.EscrowAgreement) (int, error) {
 	for i, s := range a.Stages {
@@ -169,7 +190,7 @@ func stageCodeAction(a *domain.EscrowAgreement) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("release %s to the talent for stage %d of %d, '%s'", formatNaira(a.Stages[i].Amount), i+1, len(a.Stages), a.Stages[i].Title), nil
+	return fmt.Sprintf("release %s to the talent for stage %d of %d, '%s'", formatNaira(stageAmount(a, i)), i+1, len(a.Stages), a.Stages[i].Title), nil
 }
 
 // ReleaseStage sends the next stage to the talent, with the client's code.
@@ -219,7 +240,7 @@ func (u *milestoneUsecase) ReleaseStage(ctx context.Context, contractID, milesto
 // released: it records each one that has arrived, starts (or retries) the
 // ones asked for, and settles the payment once every stage is paid. Runs
 // inside moveCore, so only one at a time per payment.
-func (u *milestoneUsecase) moveStages(ctx context.Context, a *domain.EscrowAgreement) {
+func (u *milestoneUsecase) moveStages(ctx context.Context, a *domain.EscrowAgreement, payoutStatus string) {
 	reference := a.ReferenceID
 	remote, err := u.client.ListTrustCoreMilestones(ctx, reference)
 	if err != nil {
@@ -271,7 +292,7 @@ func (u *milestoneUsecase) moveStages(ctx context.Context, a *domain.EscrowAgree
 			return true
 		}); won {
 			u.notify(ctx, a.CounterpartyUserID, "Payout completed",
-				fmt.Sprintf("%s for stage %d of '%s' (%s) has arrived in your bank account.", formatNaira(s.Amount), i+1, m.Title, s.Title), a.ContractID)
+				fmt.Sprintf("%s for stage %d of '%s' (%s) has arrived in your bank account.", formatNaira(stageAmount(a, i)), i+1, m.Title, s.Title), a.ContractID)
 		}
 	}
 
@@ -286,7 +307,11 @@ func (u *milestoneUsecase) moveStages(ctx context.Context, a *domain.EscrowAgree
 		return
 	}
 
-	// Start the stages the client has released that PayPetal hasn't sent.
+	// Start the stages the client has released that PayPetal hasn't sent,
+	// unless it has already paid out everything.
+	if payoutStatus == "COMPLETED" {
+		return
+	}
 	for i := 0; i < a.StagesWanted && i < len(a.Stages); i++ {
 		s := a.Stages[i]
 		switch s.Status {
@@ -300,11 +325,19 @@ func (u *milestoneUsecase) moveStages(ctx context.Context, a *domain.EscrowAgree
 		if !ready(a.MoveRetryAt) {
 			return
 		}
+		if lastStageShort(a, i) {
+			// PayPetal can't debit the full stage, so the rest goes as one
+			// payout. moveCore settles it once PayPetal says it arrived.
+			if !inFlight(payoutStatus) {
+				u.completeRest(ctx, a, m, i)
+			}
+			return
+		}
 		if u.startStage(ctx, a, m, i) {
 			// It landed at once (a wallet payout): record it, and start the
 			// next one asked for.
 			if fresh, err := u.escrowRepo.GetByReference(ctx, reference); err == nil {
-				u.moveStages(ctx, fresh)
+				u.moveStages(ctx, fresh, payoutStatus)
 			}
 		}
 		return // stages go in order: the next one waits for this
@@ -331,10 +364,31 @@ func (u *milestoneUsecase) startStage(ctx context.Context, a *domain.EscrowAgree
 	}
 	retrying := s.Status == "FAILED"
 	res, err := u.client.ReleaseTrustCoreMilestone(ctx, reference, s.PayPetalID)
+	return u.stageStarted(ctx, a, m, i, payee, retrying, res, err)
+}
+
+// completeRest sends everything PayPetal still holds, for the last stage.
+func (u *milestoneUsecase) completeRest(ctx context.Context, a *domain.EscrowAgreement, m *domain.Milestone, i int) {
+	payee, err := u.userRepo.GetByID(ctx, a.CounterpartyUserID)
+	if err != nil {
+		return
+	}
+	err = u.client.CompleteTrustCore(ctx, a.ReferenceID)
+	if paypetal.IsCode(err, "payout_in_progress") {
+		err = nil
+	}
+	u.stageStarted(ctx, a, m, i, payee, a.MoveFailures > 0, nil, err)
+}
+
+// stageStarted records the outcome of asking PayPetal to send stage i, and
+// reports whether it has already arrived.
+func (u *milestoneUsecase) stageStarted(ctx context.Context, a *domain.EscrowAgreement, m *domain.Milestone, i int, payee *domain.User, retrying bool, res *paypetal.TrustCoreMilestone, err error) bool {
+	reference, s := a.ReferenceID, a.Stages[i]
 	status := ""
 	switch {
-	case err == nil:
+	case err == nil && res != nil:
 		status = res.Status
+	case err == nil:
 	case paypetal.IsCode(err, "milestone_release_in_progress"):
 		status = "PROCESSING"
 	case paypetal.IsCode(err, "milestone_already_released"):
@@ -363,7 +417,7 @@ func (u *milestoneUsecase) startStage(ctx context.Context, a *domain.EscrowAgree
 	})
 	if won && !s.Started {
 		u.notify(ctx, a.CounterpartyUserID, "Payout started",
-			fmt.Sprintf("%s for stage %d of '%s' (%s) is on its way to your bank account. We'll tell you when it arrives.", formatNaira(s.Amount), i+1, m.Title, s.Title), a.ContractID)
+			fmt.Sprintf("%s for stage %d of '%s' (%s) is on its way to your bank account. We'll tell you when it arrives.", formatNaira(stageAmount(a, i)), i+1, m.Title, s.Title), a.ContractID)
 	}
 	return status == "COMPLETED"
 }
@@ -380,11 +434,11 @@ func (u *milestoneUsecase) recordStage(ctx context.Context, a *domain.EscrowAgre
 }
 
 func stageEntries(a *domain.EscrowAgreement, m *domain.Milestone, i int) []*domain.Transaction {
-	s, id := a.Stages[i], fmt.Sprintf("%s:stage%d", a.ReferenceID, i+1)
+	s, id, amount := a.Stages[i], fmt.Sprintf("%s:stage%d", a.ReferenceID, i+1), stageAmount(a, i)
 	label := fmt.Sprintf("%s, stage %d: %s", m.Title, i+1, s.Title)
 	return []*domain.Transaction{
-		{ID: id + ":escrow_release", UserID: a.InitiatorUserID, Type: "escrow_release", Amount: s.Amount, Description: "Payment released: " + label, Reference: a.ReferenceID},
-		{ID: id + ":payment_received", UserID: a.CounterpartyUserID, Type: "payment_received", Amount: s.Amount, Description: "Payment received: " + label, Reference: a.ReferenceID},
+		{ID: id + ":escrow_release", UserID: a.InitiatorUserID, Type: "escrow_release", Amount: amount, Description: "Payment released: " + label, Reference: a.ReferenceID},
+		{ID: id + ":payment_received", UserID: a.CounterpartyUserID, Type: "payment_received", Amount: amount, Description: "Payment received: " + label, Reference: a.ReferenceID},
 	}
 }
 
@@ -428,7 +482,7 @@ func (u *milestoneUsecase) showStages(ctx context.Context, m *domain.Milestone) 
 		case m.Status == "refunded":
 			s.Status = "refunded"
 		case a != nil && a.Status != "PENDING" && i < len(a.Stages):
-			s.Status, s.Paid = stageView(a, i), a.Stages[i].Amount
+			s.Status, s.Paid = stageView(a, i), stageAmount(a, i)
 		}
 	}
 }
