@@ -6,8 +6,8 @@ import NavBar from "@/components/NavBar";
 import Footer from "@/components/Footer";
 
 const NO_CHROME_ROUTES = ["/role-selection", "/onboarding"];
-const PUBLIC_ROUTES_WITH_FOOTER = ["/", "/browse"];
-const REDESIGNED_ROUTES = ["/", "/browse"];
+const PUBLIC_ROUTES_WITH_FOOTER = ["/", "/browse", "/pricing"];
+const REDESIGNED_ROUTES = ["/", "/browse", "/pricing"];
 
 // window.history.length is useless for "is there somewhere to go back to" —
 // Chromium seeds an about:blank entry in every fresh tab, so it reads >1

@@ -60,7 +60,7 @@ export default function NavBar() {
   // On redesigned pages the bar lies straight on the hero until the page scrolls.
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
-  const isPoster = isHomeHero || pathname === "/browse" || pathname.startsWith("/talent/");
+  const isPoster = isHomeHero || ["/browse", "/pricing"].includes(pathname) || pathname.startsWith("/talent/");
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;
