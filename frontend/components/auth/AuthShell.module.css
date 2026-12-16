@@ -1,0 +1,173 @@
+/* Login, sign-up and the other account forms. White is only used for text. */
+.shell {
+  --teal: #104e43;
+  --deep: #0a2f28;
+  --amber: #faaa1f;
+  --black: #1a1a1a;
+  --cream: #ffe5b3;
+  --white: #fff;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --edge: clamp(1.25rem, 4vw, 4.5rem);
+
+  --paper: var(--cream);
+  --ink: var(--teal);
+  --mark-ink: var(--cream);
+  --button-bg: var(--teal);
+  --button-text: var(--white);
+  --fill: var(--cream);
+
+  /* Where the cut meets the top and bottom edges. The top stays left of the top
+     bar's links, which need 35rem when signed in. */
+  --top: min(52%, 100% - 35rem);
+  --bottom: calc(var(--top) - 11%);
+
+  /* The shared form controls read these tokens. */
+  --foreground: var(--black);
+  --card-foreground: var(--black);
+  --muted-foreground: #5a5140;
+  --input: var(--teal);
+  --ring: var(--teal);
+  --primary: var(--teal);
+  --primary-foreground: var(--white);
+
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: 100svh;
+  margin-top: -4rem;
+  background: var(--paper);
+  color: var(--foreground);
+}
+:global(.dark) .shell {
+  --paper: var(--black);
+  --ink: var(--amber);
+  --mark-ink: var(--amber);
+  --button-bg: transparent;
+  --fill: var(--amber);
+  --foreground: var(--white);
+  --card-foreground: var(--white);
+  --muted-foreground: #b9c0be;
+  --input: var(--amber);
+  --ring: var(--amber);
+  --primary: var(--amber);
+  --primary-foreground: var(--black);
+}
+
+/* ---- The picture side ---- */
+.art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--teal);
+  clip-path: polygon(0 0, var(--top) 0, var(--bottom) 100%, 0 100%);
+  transition: clip-path 650ms var(--in-out);
+  animation: cut 900ms var(--in-out) backwards;
+}
+/* The cut gives way as soon as you start filling in the form. */
+.shell:has(input:focus, textarea:focus) { --bottom: calc(var(--top) - 15%); }
+.mark {
+  position: absolute;
+  left: 22vw;
+  top: 47%;
+  width: min(29vw, 62svh);
+  aspect-ratio: 1619 / 1722;
+  translate: -50% -50%;
+  background: var(--mark-ink);
+  mask: url("/brand/signup/mark.webp") center / 100% 100% no-repeat;
+  animation: beat 420ms ease-in-out 900ms 3;
+}
+.word {
+  position: absolute;
+  z-index: 1;
+  left: var(--edge);
+  top: max(6rem, 15svh);
+  color: var(--mark-ink);
+  font-size: min(21vw, 46svh);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  animation: rise 700ms var(--out) 150ms backwards;
+}
+.picture {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: var(--deep);
+  mask: var(--image) no-repeat;
+  animation: walk-on 800ms var(--out) 250ms backwards;
+}
+.performers { --image: url("/brand/signup/performers.webp") center / 100% 100%; width: 46vw; aspect-ratio: 1900 / 900; clip-path: inset(4px); }
+.crowd { --image: url("/brand/signup/crowd.webp") 0 42% / cover; width: 52vw; height: 42svh; }
+
+/* ---- The form side ---- */
+.form {
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+  margin-left: var(--top);
+  padding: 6rem var(--edge) 3rem 3vw;
+}
+.form > * { width: 100%; max-width: 27rem; margin-inline: auto; animation: rise 700ms var(--out) 200ms backwards; }
+.form [data-slot="card"] { --card-spacing: 0px; gap: 1.75rem; overflow: visible; border-radius: 0; background: none; box-shadow: none; font-size: 1.0625rem; line-height: 1.45; }
+.form [data-slot="card-header"] { gap: 0.625rem; }
+.form [data-slot="card-title"] { color: var(--ink); font-family: inherit; font-size: clamp(3rem, 4.6vw, 4.25rem); font-weight: 700; font-stretch: 75%; line-height: 0.92; letter-spacing: -0.025em; text-wrap: balance; }
+.form :is([data-slot="card-description"], p) { font-size: 1.0625rem; line-height: 1.45; overflow-wrap: anywhere; }
+.form [data-slot="label"] { font-size: 1rem; }
+.form :is([data-slot="input"], [data-slot="textarea"]) { border: 2px solid var(--input); border-radius: 0; background: transparent; font-size: 1.0625rem; }
+.form [data-slot="input"] { height: 3.125rem; }
+/* Keep the browser's autofill from painting the fields white or blue. */
+.form [data-slot="input"]:autofill { box-shadow: inset 0 0 0 10rem var(--paper); -webkit-text-fill-color: var(--foreground); caret-color: var(--foreground); }
+.form [data-slot="input"]:is(:focus-visible, :autofill:focus-visible) { box-shadow: inset 0 0 0 10rem var(--paper), 0 0 0 2px var(--ring); }
+.form :has(> [data-slot="input"]) > button { top: auto; bottom: 0; width: 3rem; height: 3.125rem; cursor: pointer; }
+.form :has(> [data-slot="input"]) > button svg { width: 1.25rem; height: 1.25rem; }
+.form [data-slot="checkbox"] { width: 1.375rem; height: 1.375rem; margin-top: 0; border: 2px solid var(--input); border-radius: 0; cursor: pointer; }
+.form [data-slot="checkbox"] ~ [data-slot="label"] { display: block; color: var(--foreground); line-height: 1.375rem; cursor: pointer; }
+.form a { color: var(--ink); font-size: 1rem; font-weight: 500; text-decoration: underline 2px; text-underline-offset: 0.2em; }
+.form a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.form form button:is([type="submit"], [data-variant="ghost"]) {
+  height: auto;
+  min-height: 3.75rem;
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--button-bg);
+  color: var(--button-text);
+  font-size: 1.375rem;
+  font-weight: 500;
+  font-stretch: 85%;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.form form button[data-variant="ghost"] { min-height: 3.25rem; background: transparent; color: var(--foreground); font-size: 1.125rem; }
+.form form button:is([type="submit"], [data-variant="ghost"]):active { background: var(--fill); color: var(--black); }
+.form form button:is([type="submit"], [data-variant="ghost"]):focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; box-shadow: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .form form button[type="submit"]:hover { background: var(--fill); color: var(--black); }
+  .form form button[data-variant="ghost"]:hover { background: var(--ink); color: var(--paper); }
+}
+
+@keyframes cut { from { clip-path: polygon(0 0, 0% 0, -12% 100%, 0 100%); } }
+@keyframes beat { 50% { scale: 1.04; } }
+@keyframes rise { from { transform: translateY(1.25rem); opacity: 0; } }
+@keyframes walk-on { from { transform: translateY(40%); } }
+
+/* ---- Stacked: the picture becomes a band behind the top bar ---- */
+@media (max-width: 60rem) {
+  .art { position: relative; height: 13.5rem; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 2.5rem), 0 100%); animation: none; }
+  .mark { left: auto; right: 8%; top: 4.5rem; width: 8rem; translate: none; }
+  .word { top: 5rem; font-size: 8rem; }
+  .picture { left: auto; right: 0; }
+  .mark + .performers { left: 0; right: auto; width: min(64vw, 22rem); bottom: 0; }
+  .crowd { width: 100%; height: 7.5rem; opacity: 0.75; }
+  .word + .performers { width: min(62vw, 22rem); bottom: 1.25rem; }
+  .form { min-height: 0; margin-left: 0; padding: 1.5rem var(--edge) 4rem; }
+  .form [data-slot="card-title"] { font-size: clamp(2.75rem, 12vw, 4rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell *,
+  .shell { animation: none !important; transition: none !important; }
+}

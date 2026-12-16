@@ -33,7 +33,9 @@ export default function ForgotPasswordPage() {
     <AuthShell>
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Reset your password</CardTitle>
+          <CardTitle>
+            <h1>Reset your password</h1>
+          </CardTitle>
           <CardDescription>We&apos;ll send a reset link to your email.</CardDescription>
         </CardHeader>
         <CardContent>

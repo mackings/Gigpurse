@@ -59,10 +59,10 @@ export default function ModeratePage() {
     <AuthShell>
       <Card>
         <CardHeader>
-          <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center mb-2">
-            <ShieldCheck className="w-5 h-5 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">Moderator access</CardTitle>
+          <ShieldCheck className="w-10 h-10 text-primary" aria-hidden="true" />
+          <CardTitle>
+            <h1>Moderator access</h1>
+          </CardTitle>
           <CardDescription>
             {step === "email"
               ? "Enter your email — we'll send a one-time code, no account or password needed."

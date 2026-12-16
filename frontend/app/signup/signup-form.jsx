@@ -42,10 +42,12 @@ export default function SignupForm() {
   }
 
   return (
-    <AuthShell>
+    <AuthShell side={role}>
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Create your account</CardTitle>
+          <CardTitle>
+            <h1>Create your account</h1>
+          </CardTitle>
           <CardDescription>
             Signing up as a{" "}
             <span className="font-medium capitalize text-foreground">{role === "musician" ? "Talent" : role}</span>.{" "}

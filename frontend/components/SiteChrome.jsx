@@ -4,10 +4,11 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import NavBar from "@/components/NavBar";
 import Footer from "@/components/Footer";
+import { AUTH_ROUTES } from "@/components/auth/auth-routes";
 
 const NO_CHROME_ROUTES = ["/role-selection", "/onboarding"];
 const PUBLIC_ROUTES_WITH_FOOTER = ["/", "/browse", "/pricing"];
-const REDESIGNED_ROUTES = ["/", "/browse", "/pricing"];
+const REDESIGNED_ROUTES = ["/", "/browse", "/pricing", ...AUTH_ROUTES];
 
 // window.history.length is useless for "is there somewhere to go back to" —
 // Chromium seeds an about:blank entry in every fresh tab, so it reads >1

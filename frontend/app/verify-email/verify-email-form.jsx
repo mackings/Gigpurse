@@ -55,13 +55,15 @@ export default function VerifyEmailForm() {
     <AuthShell>
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Verify your email</CardTitle>
+          <CardTitle>
+            <h1>Verify your email</h1>
+          </CardTitle>
           <CardDescription>Enter the 6-digit code we sent to your email address.</CardDescription>
         </CardHeader>
         <CardContent>
           {verified ? (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <CheckCircle className="w-12 h-12 text-emerald-500" />
+              <CheckCircle className="w-12 h-12 text-primary" />
               <p className="text-foreground">Email verified. Redirecting to login...</p>
             </div>
           ) : (

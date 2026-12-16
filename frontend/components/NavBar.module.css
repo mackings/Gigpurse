@@ -53,3 +53,11 @@
 @media (min-width: 60.01rem) and (max-width: 75rem) {
   :global(html:not(.dark)) .overCream:not(.filled) :is(.first, .second) { --accent: rgb(16 78 67 / 0.12); color: #1a1a1a; }
 }
+
+/* On login, sign-up and the like, the links lie on the cream form side and the
+   logo on the green. Stacked, the whole bar is on green and needs no change. */
+@media (min-width: 60.01rem) {
+  :global(html:not(.dark)) .overForm:not(.filled) { --background: transparent; --foreground: #1a1a1a; --muted-foreground: #1a1a1a; --accent: rgb(16 78 67 / 0.12); --muted: rgb(16 78 67 / 0.12); }
+  :global(html:not(.dark)) .overForm:not(.filled) .outlined { border-color: #104e43; }
+  :global(html:not(.dark)) .overForm:not(.filled) .outlined:not(:hover, :active) { background: #104e43; color: #fff; }
+}

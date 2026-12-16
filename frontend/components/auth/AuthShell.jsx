@@ -1,30 +1,24 @@
-import Link from "next/link";
-import Image from "next/image";
+import { posterFont } from "@/lib/poster-font";
+import styles from "./AuthShell.module.css";
 
-export default function AuthShell({ children }) {
+// The frame around login, sign-up and the other account forms: a picture on one
+// side of a slanted cut and the form on the other. `side` carries over the
+// choice made on /role-selection; without one it shows the G.
+const SIDES = {
+  client: { word: "Hire", picture: styles.crowd },
+  musician: { word: "Play", picture: styles.performers },
+};
+
+export default function AuthShell({ side, children }) {
+  const { word, picture = styles.performers } = SIDES[side] ?? {};
+
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="max-w-md w-full">
-        <Link href="/" className="flex items-center justify-center mb-8">
-          <Image
-            src="/brand/gigpurse-wordmark-teal.png"
-            alt="GigPurse"
-            width={160}
-            height={44}
-            priority
-            className="h-8 w-auto dark:hidden"
-          />
-          <Image
-            src="/brand/gigpurse-wordmark-white-on-black.png"
-            alt="GigPurse"
-            width={160}
-            height={44}
-            priority
-            className="h-8 w-auto hidden dark:block"
-          />
-        </Link>
-        {children}
+    <div className={`${styles.shell} ${posterFont.className}`}>
+      <div className={styles.art} aria-hidden="true">
+        {word ? <span className={styles.word}>{word}</span> : <span className={styles.mark} />}
+        <span className={`${styles.picture} ${picture}`} />
       </div>
+      <div className={styles.form}>{children}</div>
     </div>
   );
 }

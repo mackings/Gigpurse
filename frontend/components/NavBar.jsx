@@ -10,6 +10,7 @@ import { useRealtime } from "@/lib/RealtimeProvider";
 import { signOut } from "@/lib/client-session";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import { AUTH_ROUTES } from "@/components/auth/auth-routes";
 import styles from "./NavBar.module.css";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import {
@@ -60,7 +61,8 @@ export default function NavBar() {
   // On redesigned pages the bar lies straight on the hero until the page scrolls.
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
-  const isPoster = isHomeHero || ["/browse", "/pricing"].includes(pathname) || pathname.startsWith("/talent/");
+  const isAuthPage = AUTH_ROUTES.includes(pathname);
+  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing"].includes(pathname) || pathname.startsWith("/talent/");
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;
@@ -96,7 +98,7 @@ export default function NavBar() {
   return (
     <nav
       className={`sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border ${
-        isPoster ? `${styles.poster} ${isHomeHero ? styles.overCream : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
+        isPoster ? `${styles.poster} ${isHomeHero ? styles.overCream : ""} ${isAuthPage ? styles.overForm : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
       }`}
     >
       <div className="px-4 sm:px-6 lg:px-8">

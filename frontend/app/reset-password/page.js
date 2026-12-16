@@ -37,7 +37,9 @@ export default function ResetPasswordPage() {
     <AuthShell>
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Set a new password</CardTitle>
+          <CardTitle>
+            <h1>Set a new password</h1>
+          </CardTitle>
           <CardDescription>Paste the reset token from your email.</CardDescription>
         </CardHeader>
         <CardContent>

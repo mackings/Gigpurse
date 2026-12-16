@@ -50,7 +50,9 @@ export default function LoginForm() {
     <AuthShell>
       <Card>
         <CardHeader>
-          <CardTitle className="text-2xl">Welcome back</CardTitle>
+          <CardTitle>
+            <h1>Welcome back</h1>
+          </CardTitle>
           <CardDescription>Log in to your GigPurse account</CardDescription>
         </CardHeader>
         <CardContent>
