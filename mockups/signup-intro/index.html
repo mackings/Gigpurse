@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join GigPurse: pick your side</title>
+<meta name="description" content="Sign up to GigPurse to hire talent or to get booked.">
+<meta name="theme-color" content="#ff5e00">
+<link rel="preload" href="assets/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form class="stage" action="/signup" method="get">
+  <!-- Two full-size layers. The orange one is clipped along the logo's blade angle, so the G swaps colour at the cut. -->
+  <div class="layer layer-play" aria-hidden="true"><img class="mark" src="assets/g-orange.webp" alt=""></div>
+  <div class="layer layer-hire" aria-hidden="true">
+    <img class="mark" src="assets/g-green.webp" alt="">
+    <img class="crowd" src="assets/crowd.webp" alt="">
+  </div>
+
+  <header class="top">
+    <a class="brand" href="/"><img src="assets/wordmark-cream.webp" alt="GigPurse home" width="1825" height="502"></a>
+    <a class="login" href="/login">Log in</a>
+  </header>
+
+  <fieldset class="sides">
+    <legend><h1>Which side of the stage are you on?</h1></legend>
+
+    <label class="side side-hire">
+      <input type="radio" name="role" value="client" aria-describedby="d-hire">
+      <span class="word">Hire<i class="slash" aria-hidden="true"></i></span>
+      <span class="desc" id="d-hire">Find and book performers for your weddings, parties and events.</span>
+    </label>
+
+    <label class="side side-play">
+      <input type="radio" name="role" value="musician" aria-describedby="d-play">
+      <span class="word">Play<i class="slash" aria-hidden="true"></i></span>
+      <span class="desc" id="d-play">Show what you can do, get discovered and book gigs.</span>
+    </label>
+  </fieldset>
+
+  <img class="player" src="assets/guitarist.webp" alt="" width="1350" height="1965" fetchpriority="high">
+
+  <div class="go">
+    <button type="submit" disabled>Pick a side</button>
+    <p class="status" role="status"></p>
+  </div>
+  <p class="org">Hiring for an organisation? Recurring plans are coming soon.</p>
+</form>
+<script src="script.js"></script>
+</body>
+</html>

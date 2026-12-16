@@ -1,0 +1,55 @@
+/* The bar on redesigned pages: it lies straight on the hero with no line under
+   it, then fills in once the page scrolls so it stays readable over anything.
+   Re-pointing the theme tokens recolours everything inside it, menu included. */
+.poster {
+  --bar: #104e43;
+  --highlight: #ffe5b3;
+  --outline: #ffe5b3;
+  --background: var(--bar);
+  --foreground: #fff;
+  --muted-foreground: #fff;
+  --accent: rgb(255 255 255 / 0.15);
+  --muted: rgb(255 255 255 / 0.15);
+  --border: transparent;
+  background: transparent;
+  border: 0;
+  color: var(--foreground);
+  backdrop-filter: none;
+  transition: background-color 250ms ease;
+}
+:global(.dark) .poster { --bar: #1a1a1a; --highlight: #faaa1f; --outline: #faaa1f; }
+.poster.filled { background: var(--bar); }
+.poster > div:first-child { padding-inline: clamp(1.25rem, 4vw, 4.5rem); }
+
+/* Square corners on everything, so the hover fills are rectangles too. */
+.poster :is(a, button) { border-radius: 0; }
+
+.poster .outlined {
+  border: 2px solid var(--outline);
+  background: transparent;
+  color: var(--foreground);
+  box-shadow: none;
+}
+.poster .outlined:active { background: var(--highlight); border-color: var(--highlight); color: #1a1a1a; }
+@media (hover: hover) and (pointer: fine) {
+  .poster .outlined:hover { background: var(--highlight); border-color: var(--highlight); color: #1a1a1a; }
+}
+
+/* At the top of the homepage in light mode, whatever sits on the cream side of
+   the hero's cut needs dark ink rather than white. */
+.onCream { display: none; }
+:global(html:not(.dark)) .overCream:not(.filled) .onCream { display: block; }
+:global(html:not(.dark)) .overCream:not(.filled) .onDark { display: none; }
+@media (max-width: 60rem) {
+  :global(html:not(.dark)) .overCream:not(.filled) { --foreground: #1a1a1a; --muted-foreground: #1a1a1a; --accent: rgb(16 78 67 / 0.12); --muted: rgb(16 78 67 / 0.12); }
+}
+/* On cream the button is solid teal, so its cream hover still shows. */
+@media (max-width: 60rem) {
+  :global(html:not(.dark)) .overCream:not(.filled) .outlined { border-color: #104e43; }
+  :global(html:not(.dark)) .overCream:not(.filled) .outlined:not(:hover, :active) { background: #104e43; color: #fff; }
+}
+/* Between these widths the hero's cut passes just after Pricing (see --top in
+   landing.module.css), so those two links are on the cream. */
+@media (min-width: 60.01rem) and (max-width: 75rem) {
+  :global(html:not(.dark)) .overCream:not(.filled) :is(.first, .second) { --accent: rgb(16 78 67 / 0.12); color: #1a1a1a; }
+}

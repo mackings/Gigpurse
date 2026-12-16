@@ -30,7 +30,7 @@ function combineDateTime(date, time) {
   return new Date(`${date}T${time || "00:00"}`).toISOString();
 }
 
-export default function BookingModal({ targetUserId, targetName, trigger, onSent }) {
+export default function BookingModal({ targetUserId, targetName, trigger, onSent, contentClassName }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState(emptyForm);
@@ -65,7 +65,7 @@ export default function BookingModal({ targetUserId, targetName, trigger, onSent
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={contentClassName}>
         <DialogHeader>
           <DialogTitle>Request a booking</DialogTitle>
           <DialogDescription>Send {targetName} the details of your event.</DialogDescription>

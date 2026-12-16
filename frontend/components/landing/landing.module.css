@@ -1,0 +1,552 @@
+/* The homepage as a run of gig posters. Brand colours come from the GigPurse
+   Brand Manual. Light mode is cream and deep teal, with orange only as the accent;
+   dark mode is jet black, teal and amber. */
+.page {
+  --orange: #ec5e10;
+  --teal: #104e43;
+  --amber: #faaa1f;
+  --black: #1a1a1a;
+  --cream: #ffe5b3;
+  --white: #fff;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --edge: clamp(1.25rem, 4vw, 4.5rem);
+  --slope: clamp(1.5rem, 4vw, 4rem);
+  --blade: polygon(0 10%, 100% 0, 98.5% 88%, 1.5% 100%);
+  --chip: polygon(0 10%, 100% 0, 95% 90%, 5% 100%);
+
+  /* Loud panels: hero and closing section */
+  --loud-bg: var(--cream);
+  --loud-ink: var(--teal);
+  --loud-text: var(--black);
+  --loud-art: var(--teal);
+  --mark-on-teal: var(--cream);
+  --accent: var(--orange);
+  --slab-bg: var(--orange);
+  --slab-ink: var(--black);
+  --button-bg: var(--cream);
+  --line: var(--teal);
+  --talent-bg: var(--teal);
+  --talent-ink: var(--white);
+  /* Calmer panels */
+  --paper: var(--teal);
+  --paper-ink: var(--cream);
+  --paper-text: var(--white);
+  --seam: var(--cream);
+  --seam-ink: var(--teal);
+  --seam-text: var(--black);
+  --seam-step-bg: var(--teal);
+  --seam-step-ink: var(--cream);
+  --wall: var(--cream);
+  --wall-ink: var(--teal);
+  --wall-text: #40392c;
+  --tint-a: var(--cream);
+
+  overflow: clip;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+:global(.dark) .page {
+  --loud-bg: var(--black);
+  --loud-ink: var(--amber);
+  --loud-text: var(--white);
+  --loud-art: #6b4d1c;
+  --mark-on-teal: var(--amber);
+  --accent: var(--amber);
+  --tint-a: var(--amber);
+  --slab-bg: var(--amber);
+  --slab-ink: var(--black);
+  --button-bg: var(--amber);
+  --line: var(--amber);
+  --seam: var(--teal);
+  --seam-ink: var(--cream);
+  --seam-text: var(--white);
+  --seam-step-bg: var(--cream);
+  --seam-step-ink: var(--teal);
+  --paper: #262b2a;
+  --paper-ink: var(--amber);
+  --paper-text: #d9dddb;
+  --wall: var(--black);
+  --wall-ink: var(--amber);
+  --wall-text: #d0d0d0;
+}
+.page a:focus-visible { outline: 3px solid currentColor; outline-offset: 5px; }
+
+.loading { margin-top: -4rem; background: var(--loud-bg); color: var(--loud-ink); }
+
+/* ---- Shared pieces ---- */
+.title {
+  font-size: clamp(3rem, 7vw, 7rem);
+  font-weight: 600;
+  font-stretch: 75%;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem 0.5625rem;
+  background: var(--slab-bg);
+  color: var(--slab-ink);
+  clip-path: var(--blade);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.tag svg { width: 1.125rem; height: 1.125rem; flex: none; }
+.lede { max-width: 34rem; color: var(--loud-text); font-size: 1.1875rem; }
+/* One outlined button, two destinations. The slanted divider slides towards the
+   half you point at, and that half fills in. */
+.split {
+  --divide-top: 52%;
+  --divide-bottom: 48%;
+  --left: var(--loud-bg);
+  --right: var(--talent-bg);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: fit-content;
+  border: 3px solid var(--line);
+  background: var(--right);
+  transition: background-color 200ms ease;
+}
+.split::before,
+.split::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transition: clip-path 450ms var(--in-out), background-color 200ms ease;
+}
+/* The divider line: the same shape in the outline's colour, peeking out 3px. */
+.split::after {
+  z-index: -2;
+  background: var(--line);
+  clip-path: polygon(0 0, calc(var(--divide-top) + 3px) 0, calc(var(--divide-bottom) + 3px) 100%, 0 100%);
+}
+.split::before {
+  z-index: -1;
+  background: var(--left);
+  clip-path: polygon(0 0, var(--divide-top) 0, var(--divide-bottom) 100%, 0 100%);
+}
+.split a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 3.75rem;
+  padding: 0.5rem 2rem;
+  font-size: 1.375rem;
+  font-weight: 500;
+  font-stretch: 85%;
+  line-height: 1;
+  white-space: nowrap;
+  transition: color 200ms ease;
+}
+.split a:focus-visible { outline-offset: -9px; }
+.split svg { width: 1.25rem; height: 1.25rem; transition: transform 200ms var(--out); }
+.split .hireLink { color: var(--loud-text); }
+.split .talentLink { color: var(--talent-ink); }
+.split:has(.hireLink:active) { --left: var(--button-bg); }
+.split:has(.talentLink:active) { --right: var(--button-bg); }
+.split a:active { color: var(--black); }
+/* Light mode: the side you pick is cream and the other side is always teal, so
+   the fill shows even on a half that was cream to begin with. */
+:global(html:not(.dark)) .split:has(.hireLink:active) { --right: var(--teal); }
+:global(html:not(.dark)) .split:has(.hireLink:active) .talentLink { color: var(--white); }
+:global(html:not(.dark)) .split:has(.talentLink:active) { --left: var(--teal); }
+:global(html:not(.dark)) .split:has(.talentLink:active) .hireLink { color: var(--white); }
+
+/* ---- Hero ---- */
+.hero {
+  /* Where the cut meets the top and bottom edges. */
+  --top: 62%;
+  --bottom: 50%;
+  position: relative;
+  isolation: isolate;
+  margin-top: -4rem;
+  min-height: min(100svh, 66rem);
+  padding: calc(4rem + clamp(1.25rem, 3svh, 3.5rem)) var(--edge) calc(var(--slope) + 2rem);
+  display: flex;
+  align-items: center;
+  overflow: clip;
+  color: var(--loud-ink);
+}
+.heroLayer { position: absolute; inset: 0; }
+.heroBack { --mark: var(--mark-on-teal); --band: #0a2f28; z-index: -2; background: var(--teal); }
+.heroFront {
+  --mark: var(--teal);
+  --band: var(--loud-art);
+  z-index: -1;
+  background: var(--loud-bg);
+  clip-path: polygon(0 0, var(--top) 0, var(--bottom) 100%, 0 100%);
+  transition: clip-path 650ms var(--in-out);
+  animation: cut 1000ms var(--in-out) backwards;
+}
+.heroMark {
+  position: absolute;
+  left: 79%;
+  top: 44%;
+  height: min(84%, 40vw);
+  aspect-ratio: 1619 / 1722;
+  translate: -50% -50%;
+  background: var(--mark);
+  mask: url("/brand/signup/mark.webp") center / 100% 100% no-repeat;
+  animation: beat 420ms ease-in-out 1000ms 3;
+}
+.heroBand {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 54%;
+  aspect-ratio: 1900 / 900;
+  background: var(--band);
+  mask: url("/brand/signup/performers.webp") center / 100% 100% no-repeat;
+  clip-path: inset(4px);
+  animation: walk-on 800ms var(--out) 350ms backwards;
+}
+/* Light ink on black turns faces into negatives, so here everyone stands on the teal. */
+:global(.dark) .heroBand { width: 46%; }
+.heroCopy { max-width: 46rem; }
+.heroCopy > * { animation: rise 700ms var(--out) backwards; }
+.heroCopy > :nth-child(2) { animation-delay: 80ms; }
+.heroCopy > :nth-child(3) { animation-delay: 160ms; }
+.heroCopy > :nth-child(4) { animation-delay: 220ms; }
+.heroCopy > :nth-child(5) { animation-delay: 280ms; }
+.headline {
+  margin: 1.25rem 0 1.5rem;
+  font-size: clamp(3.25rem, min(7.4vw, 14svh), 8rem);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 0.92;
+  letter-spacing: -0.025em;
+}
+.headline > span { display: block; width: fit-content; white-space: nowrap; }
+.headline .slab {
+  margin: 0.04em 0 0.06em -0.12em;
+  padding: 0.02em 0.16em 0.12em 0.12em;
+  background: var(--slab-bg);
+  color: var(--slab-ink);
+  clip-path: polygon(0 5%, 100% 0, 98.5% 94%, 0.8% 100%);
+}
+:global(html:not(.dark)) .headline .slab { color: var(--cream); }
+.hero .split { margin-block: 1.75rem 2rem; }
+.hero .lede { max-width: 31rem; }
+.stats { display: flex; gap: clamp(1.25rem, 2.5vw, 2.5rem); }
+.stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.stats dd { font-size: 2.5rem; font-weight: 700; font-stretch: 75%; line-height: 1; font-variant-numeric: tabular-nums; }
+.stats dt { color: var(--loud-text); font-size: 0.9375rem; }
+.rating {
+  position: absolute;
+  right: var(--edge);
+  bottom: calc(var(--slope) + 1.75rem);
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1.5rem 0.9375rem 1.25rem;
+  background: var(--cream);
+  color: var(--black);
+  clip-path: var(--blade);
+  animation: rise 600ms var(--out) 900ms backwards;
+}
+.initials { display: flex; }
+.initials span {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  background: var(--teal);
+  color: var(--white);
+  border: 2px solid var(--cream);
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.initials span + span { margin-left: -0.5rem; }
+.rating p { display: flex; align-items: center; gap: 0.375rem; white-space: nowrap; }
+.rating svg { width: 1.125rem; height: 1.125rem; fill: var(--amber); color: var(--amber); }
+.rating strong { font-weight: 700; }
+
+/* ---- How it works: clients on one side of the cut, talent on the other ---- */
+.how {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(var(--slope) * -1);
+  padding: calc(var(--slope) + 4.5rem) var(--edge) calc(var(--slope) + 5rem);
+  background: var(--paper);
+  clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
+}
+.howSeam {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--seam);
+  clip-path: polygon(112% 0, 112% 0, 102% 100%, 102% 100%);
+  transition: clip-path 1000ms var(--in-out);
+}
+.how[data-in-view] .howSeam { clip-path: polygon(56% 0, 112% 0, 102% 100%, 46% 100%); }
+.howGrid { display: grid; grid-template-columns: 41% 37%; justify-content: space-between; gap: 3.5rem 0; align-items: end; }
+.how .title { color: var(--paper-ink); }
+.howIntro { max-width: 26rem; color: var(--seam-text); font-size: 1.25rem; }
+.steps { align-self: start; }
+.steps h3 { margin-bottom: 1.5rem; font-size: 1.25rem; font-weight: 500; }
+.steps ol { display: grid; gap: 2rem; }
+.steps li {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: 1.25rem;
+  transform: translateY(1.25rem);
+  opacity: 0;
+  transition: transform 600ms var(--out), opacity 400ms ease;
+  transition-delay: calc(300ms + var(--i) * 70ms);
+}
+.how[data-in-view] .steps li { transform: none; opacity: 1; }
+.stepIcon { display: grid; place-items: center; height: 3.5rem; background: var(--step-bg); color: var(--step-ink); clip-path: var(--chip); }
+.stepIcon svg { width: 1.5rem; height: 1.5rem; }
+.steps h4 { margin-bottom: 0.25rem; font-size: clamp(1.75rem, 2.4vw, 2.25rem); font-weight: 600; font-stretch: 75%; line-height: 1; letter-spacing: -0.01em; }
+.steps li p { max-width: 28rem; }
+.forClients { --step-bg: var(--accent); --step-ink: var(--black); color: var(--paper-ink); }
+.forClients li p { color: var(--paper-text); }
+.forTalent { --step-bg: var(--seam-step-bg); --step-ink: var(--seam-step-ink); color: var(--seam-ink); }
+.forTalent li p { color: var(--seam-text); }
+
+/* ---- Categories: a wall of slanted posters; the one you point at opens up ---- */
+.categories {
+  position: relative;
+  margin-top: calc(var(--slope) * -1);
+  padding: calc(var(--slope) + 5rem) 0 calc(var(--slope) + 5.5rem);
+  background: var(--wall);
+  clip-path: polygon(0 0, 100% var(--slope), 100% 100%, 0 100%);
+}
+.categoriesHead { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; margin-bottom: 3rem; padding-inline: var(--edge); }
+.categories .title { margin-bottom: 1rem; color: var(--wall-ink); }
+.categoriesHead p { color: var(--wall-text); font-size: 1.1875rem; }
+.allLink {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  color: var(--wall-ink);
+  font-size: 1.1875rem;
+  font-weight: 500;
+  text-decoration: underline 2px;
+  text-underline-offset: 0.3em;
+}
+.allLink svg { width: 1.25rem; height: 1.25rem; transition: transform 200ms var(--out); }
+.wall { --lean: 4.5rem; display: flex; height: 36rem; overflow: clip; }
+.wall li {
+  flex: 1 1 0;
+  min-width: 0;
+  margin-right: calc(var(--lean) * -1 + 0.5rem);
+  transform: translateY(3rem);
+  opacity: 0;
+  transition: flex-grow 500ms var(--out), transform 700ms var(--out), opacity 400ms ease;
+  transition-delay: 0ms, calc(var(--i) * 60ms), calc(var(--i) * 60ms);
+}
+.wall li:first-child { flex-grow: 1.4; }
+.wall li:last-child { margin-right: 0; }
+.categories[data-in-view] .wall li { transform: none; opacity: 1; }
+.poster {
+  --tint: var(--tint-a);
+  position: relative;
+  display: block;
+  height: 100%;
+  background: var(--tint);
+  color: var(--white);
+  clip-path: polygon(var(--lean) 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
+}
+.wall li:nth-child(even) .poster { --tint: #1b7d6c; }
+.wall li:first-child .poster { clip-path: polygon(0 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%); }
+.wall li:last-child .poster { clip-path: polygon(var(--lean) 0, 100% 0, 100% 100%, 0 100%); }
+/* Printed in one ink until you point at it, then the photo's own colours. */
+.posterPhoto { object-fit: cover; filter: grayscale(1) contrast(1.2) brightness(1.5); mix-blend-mode: multiply; transition: transform 700ms var(--out); }
+.poster::after { content: ""; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / 0.85) 65%); }
+.posterIcon {
+  position: absolute;
+  z-index: 1;
+  top: 1.5rem;
+  left: calc(var(--lean) + 1rem);
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  background: var(--cream);
+  color: var(--black);
+  clip-path: var(--chip);
+}
+.wall li:first-child .posterIcon { left: var(--edge); }
+.posterIcon svg { width: 1.375rem; height: 1.375rem; }
+.posterText {
+  position: absolute;
+  z-index: 1;
+  left: 2.25rem;
+  bottom: 1.5rem;
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  width: calc(100% - var(--lean) - 2.75rem);
+  min-height: 11rem;
+}
+.wall li:first-child .posterText { left: var(--edge); width: calc(100% - var(--lean) - var(--edge)); }
+.posterCount { font-size: 1.125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.posterText h3 { font-size: clamp(1.2rem, 2vw, 2.5rem); font-weight: 600; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.015em; }
+.posterDescription { max-width: 17rem; font-size: 1rem; line-height: 1.4; }
+
+/* ---- Closing ---- */
+.cta {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(var(--slope) * -1);
+  padding: calc(var(--slope) + 5rem) var(--edge) clamp(15rem, 22vw, 22rem);
+  background: var(--loud-bg);
+  color: var(--loud-ink);
+  clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
+}
+/* In light mode the page closes on teal. */
+:global(html:not(.dark)) .cta {
+  --loud-bg: var(--teal);
+  --loud-ink: var(--cream);
+  --loud-text: var(--white);
+  --loud-art: #0a2f28;
+  --cta-mark: var(--cream);
+  --line: var(--cream);
+  --talent-bg: var(--cream);
+  --talent-ink: var(--black);
+}
+.ctaCopy { display: grid; justify-items: start; gap: 1.5rem; max-width: 52rem; }
+.cta .title { font-size: clamp(3rem, 8vw, 8.5rem); }
+.cta .split { margin-top: 0.5rem; }
+.ctaMark {
+  position: absolute;
+  z-index: -2;
+  right: 2%;
+  top: 12%;
+  width: min(38vw, 42rem);
+  aspect-ratio: 1619 / 1722;
+  background: var(--cta-mark, var(--teal));
+  mask: url("/brand/signup/mark.webp") center / 100% 100% no-repeat;
+}
+.ctaCrowd {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: clamp(16rem, 30vw, 30rem);
+  background: var(--loud-art);
+  mask-image: url("/brand/signup/crowd-wide.webp"), linear-gradient(transparent, #000 40%);
+  mask-size: 140% auto, 100% 100%;
+  mask-position: 12% 100%, 0 0;
+  mask-repeat: no-repeat;
+  mask-composite: intersect;
+  transform: translateY(14%);
+  transition: transform 700ms var(--out);
+}
+.cta[data-in-view] .ctaCrowd { transform: none; animation: jump 360ms ease-in-out 450ms 4; }
+.cta[data-in-view] .ctaMark { animation: beat 360ms ease-in-out 450ms 4; }
+
+@media (hover: hover) and (pointer: fine) {
+  .split:has(.hireLink:hover) { --left: var(--button-bg); --divide-top: 58%; --divide-bottom: 54%; }
+  .split:has(.talentLink:hover) { --right: var(--button-bg); --divide-top: 46%; --divide-bottom: 42%; }
+  .split a:hover { color: var(--black); }
+  :global(html:not(.dark)) .split:has(.hireLink:hover) { --right: var(--teal); }
+  :global(html:not(.dark)) .split:has(.hireLink:hover) .talentLink { color: var(--white); }
+  :global(html:not(.dark)) .split:has(.talentLink:hover) { --left: var(--teal); }
+  :global(html:not(.dark)) .split:has(.talentLink:hover) .hireLink { color: var(--white); }
+  .hireLink:hover svg,
+  .allLink:hover svg { transform: translateX(4px); }
+  /* The big cut leans the same way. Its top stays put, under the top bar's links. */
+  .hero:has(.hireLink:hover) { --bottom: 58%; }
+  .hero:has(.talentLink:hover) { --bottom: 43%; }
+  .wall:hover li { flex-grow: 1; }
+  .wall li:hover { flex-grow: 2.1; }
+  .poster:hover .posterPhoto { filter: none; mix-blend-mode: normal; transform: scale(1.04); }
+}
+.wall:has(a:focus-visible) li { flex-grow: 1; }
+.wall li:has(a:focus-visible) { flex-grow: 2.1; }
+.poster:focus-visible .posterPhoto { filter: none; mix-blend-mode: normal; }
+/* The slanted clip would hide an outline, so focus underlines the name instead. */
+.poster:focus-visible h3 { text-decoration: underline 4px; text-underline-offset: 0.15em; }
+
+@keyframes cut { from { clip-path: polygon(0 0, 118% 0, 102% 100%, 0 100%); } }
+@keyframes rise { from { transform: translateY(1.25rem); opacity: 0; } }
+@keyframes walk-on { from { transform: translateY(40%); } }
+@keyframes beat { 50% { scale: 1.04; } }
+@keyframes jump { 50% { translate: 0 -4%; } }
+
+/* Keep the top of the cut in a gap between the top bar's links, never through one. */
+@media (min-width: 75.01rem) and (max-width: 88rem) {
+  .hero { --top: calc(100% - 34.75rem); --bottom: 46%; }
+}
+@media (min-width: 60.01rem) and (max-width: 75rem) {
+  .hero { --top: calc(100% - 16.3rem - 4vw); --bottom: 52%; }
+}
+
+@media (max-width: 80rem) {
+  .wall { --lean: 2.75rem; }
+  .posterText { left: 1.25rem; width: calc(100% - var(--lean) - 1.5rem); min-height: 12.5rem; }
+  .posterDescription { font-size: 0.9375rem; }
+}
+
+/* ---- Stacked ---- */
+@media (max-width: 60rem) {
+  .hero { --art: clamp(17rem, 58vw, 30rem); min-height: 0; padding-block: 5.5rem calc(var(--art) + var(--slope) + 2.5rem); }
+  .heroFront {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--art) - var(--slope) - 2rem), 0 calc(100% - var(--art) - var(--slope) + 1rem));
+    animation-name: cut-stacked;
+  }
+  .heroMark { top: auto; bottom: calc(var(--slope) - 2rem); left: 70%; width: min(64vw, 27rem); height: auto; translate: -50% 0; }
+  .heroBand,
+  :global(.dark) .heroBand { right: -12%; width: 124%; }
+  .heroBand { bottom: 0.5rem; }
+  .headline { font-size: clamp(2.75rem, 14.2vw, 8rem); }
+  .rating { right: auto; left: var(--edge); bottom: calc(var(--slope) + 0.25rem); }
+
+  .how { padding-bottom: 0; }
+  .howSeam { display: none; }
+  .howGrid { grid-template-columns: 1fr; gap: 1.25rem; }
+  .howIntro { color: var(--paper-text); font-size: 1.125rem; }
+  .forClients { margin-top: 2rem; }
+  .forTalent {
+    margin: 2rem calc(var(--edge) * -1) 0;
+    padding: calc(var(--slope) + 2.5rem) var(--edge) calc(var(--slope) + 4rem);
+    background: var(--seam);
+    clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
+  }
+
+  .categories { padding-block: calc(var(--slope) + 3.5rem); }
+  .categoriesHead { display: grid; justify-items: start; gap: 0.75rem; margin-bottom: 2rem; }
+  /* The posters lie on their sides and overlap along the slant. */
+  .wall { --lean: 1.75rem; display: block; height: auto; }
+  .wall li,
+  .wall li:last-child { height: 14rem; margin: 0 0 calc(var(--lean) * -1 + 0.375rem); }
+  .wall li:first-child { height: 17rem; }
+  .wall li .poster,
+  .wall li:first-child .poster,
+  .wall li:last-child .poster { clip-path: polygon(0 var(--lean), 100% 0, 100% calc(100% - var(--lean)), 0 100%); }
+  .wall li .posterText,
+  .wall li:first-child .posterText { left: var(--edge); bottom: 2.5rem; width: calc(100% - var(--edge) * 2); min-height: 0; gap: 0.25rem; }
+  .wall li .posterIcon,
+  .wall li:first-child .posterIcon { top: calc(var(--lean) + 0.75rem); left: var(--edge); }
+  .posterText h3 { font-size: 2.25rem; }
+  .posterCount { position: absolute; right: 0; bottom: 0; }
+  .posterDescription { max-width: 75%; }
+
+  .cta { padding-top: calc(var(--slope) + 3.5rem); padding-bottom: 17rem; }
+  .cta .title { font-size: clamp(3rem, 14vw, 7rem); }
+  .ctaCrowd { mask-size: auto 100%, 100% 100%; }
+  .ctaMark { top: auto; right: -18%; bottom: -2rem; width: min(90vw, 32rem); }
+}
+@keyframes cut-stacked { from { clip-path: polygon(0 0, 100% 0, 100% 105%, 0 112%); } }
+
+@media (max-width: 37.5rem) {
+  .split { width: 100%; }
+  .split a { padding-inline: 0.5rem; font-size: clamp(1.0625rem, 5vw, 1.375rem); }
+  .stats dd { font-size: 2rem; }
+  .stats dt { font-size: 0.875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before { animation: none !important; transition: none !important; }
+}

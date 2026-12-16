@@ -1,0 +1,104 @@
+@font-face {
+  font-family: "Bricolage Grotesque"; src: url("assets/bricolage.woff2") format("woff2");
+  font-weight: 200 800; font-stretch: 75% 100%; font-display: swap;
+}
+:root {
+  --orange: #ff5e00; --green: #004d40; --amber: #faaa1f; --cream: #fff3e0; --ink: #1a1410;
+  --font: "Bricolage Grotesque", system-ui, sans-serif;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --inout: cubic-bezier(0.77, 0, 0.175, 1);
+  --edge: clamp(1.25rem, 3vw, 3rem);
+  --blade: polygon(0 12%, 100% 0, 97% 84%, 2% 100%);  /* the chisel cut at the ends of the logo's stroke */
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; }
+html, body { overflow-x: clip; background: var(--green); }
+body { font: 500 1.0625rem/1.45 var(--font); color: var(--cream); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--amber); color: var(--ink); }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
+
+.stage { position: relative; height: 100svh; min-height: 40rem; overflow: clip; isolation: isolate; }
+.layer { position: absolute; inset: 0; }
+.layer-play { background: var(--green); }
+.layer-hire { background: var(--orange); clip-path: polygon(0 0, 59% 0, 41% 100%, 0 100%); transition: clip-path 650ms var(--inout); }
+.mark { position: absolute; left: 50%; top: 50%; height: min(96%, 58vw); width: auto; translate: -50% -50%; }
+.crowd { position: absolute; left: 0; bottom: 0; width: 60%; height: 34svh; object-fit: cover; object-position: 0 42%; mask-image: linear-gradient(transparent, #000 45%); transform: translateY(16%); transition: transform 650ms var(--out); }
+
+.top { position: absolute; z-index: 5; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 1.5rem var(--edge); pointer-events: none; }
+.top a { pointer-events: auto; }
+.brand img { display: block; height: 2.5rem; width: auto; }
+.login { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; text-underline-offset: .25em; text-decoration-thickness: 2px; }
+
+.sides { --word: clamp(7rem, 17vw, 19rem); border: 0; padding: 0; min-width: 0; }
+legend { position: absolute; z-index: 4; left: var(--edge); top: 6.5rem; padding: 0; pointer-events: none; }
+h1 { font: 800 clamp(2rem, 3.3vw, 3.25rem)/1 var(--font); font-stretch: 75%; letter-spacing: -.02em; max-width: 8.5em; text-wrap: balance; color: var(--ink); }
+
+.side { position: absolute; z-index: 1; top: 0; bottom: 0; width: 50%; cursor: pointer; }
+.side-hire { left: 0; --slash: var(--cream); } .side-play { right: 0; }
+.side input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.word, .desc { position: absolute; pointer-events: none; }
+.word { top: 31svh; font: 800 var(--word)/.8 var(--font); font-stretch: 75%; letter-spacing: -.018em; }
+.side-hire .word, .side-hire .desc { left: var(--edge); }
+.side-play .word, .side-play .desc { right: var(--edge); }
+.desc { top: calc(31svh + var(--word) * .97 + 1.25rem); width: 15.5rem; font-weight: 600; }
+.side-hire .word, .side-hire .desc { color: var(--ink); }
+.slash { position: absolute; left: -2%; right: -4%; bottom: -.17em; height: .1em; background: var(--slash, var(--amber)); clip-path: var(--blade); transform: scaleX(0) rotate(-2deg); transform-origin: 0 50%; transition: transform 320ms var(--out); }
+.side input:checked ~ .word .slash { transform: scaleX(1) rotate(-2deg); }
+.side:has(:focus-visible) .word { outline: 4px solid var(--amber); outline-offset: 1.25rem; }
+
+.player { position: absolute; z-index: 3; left: 50%; bottom: -7%; height: min(93%, 62vw); width: auto; translate: -37% 0; pointer-events: none; transform-origin: 40% 100%; transition: transform 650ms var(--out); }
+
+.go { position: absolute; z-index: 6; left: 50%; bottom: 1.5rem; translate: -50% 0; text-align: center; }
+button { min-width: 17rem; min-height: 4.25rem; padding: .75rem 2.25rem; border: 0; clip-path: var(--blade); background: var(--amber); color: var(--ink); font: 800 1.625rem/1 var(--font); font-stretch: 80%; letter-spacing: -.01em; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--out), background-color 160ms ease; }
+button:disabled { background: var(--ink); color: var(--cream); cursor: not-allowed; }
+button:not(:disabled):active { transform: scale(.97); }
+button:focus-visible { outline: 0; box-shadow: inset 0 0 0 5px var(--ink); }
+.status:not(:empty) { margin-top: .5rem; padding: .25rem .75rem; background: var(--ink); font-size: .9375rem; }
+.org { position: absolute; z-index: 5; right: var(--edge); bottom: 2.25rem; width: 15.5rem; font-size: .9375rem; }
+
+/* The cut moves toward whoever was not picked. */
+.stage:has([value=client]:checked) .layer-hire { clip-path: polygon(0 0, 74% 0, 56% 100%, 0 100%); }
+.stage:has([value=client]:checked) .crowd { transform: none; }
+.stage:has([value=client]:checked) .player { transform: translateX(4%) scale(.94); }
+.stage:has([value=musician]:checked) .layer-hire { clip-path: polygon(0 0, 44% 0, 26% 100%, 0 100%); }
+.stage:has([value=musician]:checked) .player { transform: translateX(-3%) scale(1.06) rotate(-2deg); }
+
+@media (hover: hover) and (pointer: fine) {
+  .stage:not(:has(:checked)):has(.side-hire:hover) .layer-hire { clip-path: polygon(0 0, 63% 0, 45% 100%, 0 100%); }
+  .stage:not(:has(:checked)):has(.side-play:hover) .layer-hire { clip-path: polygon(0 0, 55% 0, 37% 100%, 0 100%); }
+  button:not(:disabled):hover { background: var(--cream); }
+}
+
+/* One entrance: the player walks on. */
+@keyframes walk-on { from { transform: translateY(22%) rotate(4deg); } }
+.player { animation: walk-on 700ms var(--out); }
+
+@media (max-width: 75rem) { .desc, .org { width: 12.5rem; } }
+
+@media (max-width: 60rem) {
+  .layer-hire { clip-path: polygon(0 0, 100% 0, 100% 43%, 0 55%); }
+  .stage { min-height: 42rem; }
+  .stage:has([value=client]:checked) .layer-hire { clip-path: polygon(0 0, 100% 0, 100% 45%, 0 57%); }
+  .stage:has([value=musician]:checked) .layer-hire { clip-path: polygon(0 0, 100% 0, 100% 40%, 0 52%); }
+  .mark { height: auto; width: 100%; max-width: none; left: 92%; top: 62%; }
+  .crowd { display: none; }
+  .login { color: var(--ink); }
+  .top { padding-block: 1rem; } .brand img { height: 2rem; }
+  legend { top: 4.5rem; } .sides { --word: clamp(6rem, 31vw, 11rem); } h1 { font-size: 1.875rem; max-width: 9em; }
+  .side { width: 100%; } .side-hire { bottom: 50%; } .side-play { top: 50%; }
+  .side-hire .word { top: 9rem; } .side-hire .desc { top: calc(9rem + var(--word) * .97 + .5rem); }
+  .side-play .word, .side-play .desc { right: auto; left: var(--edge); }
+  .side-play .word { top: 3rem; } .side-play .desc { top: calc(3rem + var(--word) * .97 + .75rem); }
+  .desc { width: 10.5rem; font-size: 1rem; line-height: 1.35; }
+  .player { height: 54%; left: auto; right: -30%; bottom: -7%; translate: none; }
+  .go { left: var(--edge); right: var(--edge); bottom: 3.5rem; translate: none; } button { width: 100%; min-height: 3.75rem; }
+  .org { left: 0; right: 0; bottom: 0; width: auto; padding: .75rem var(--edge); background: var(--ink); font-size: .8125rem; text-align: center; text-wrap: balance; }
+}
+@media (min-width: 37.5rem) and (max-width: 60rem) {
+  .mark { width: 72%; left: 72%; }
+  .player { height: 60%; right: -2%; }
+  .desc { width: 15rem; font-size: 1.125rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .player { animation: none; } .layer-hire, .crowd, .player, .slash, button { transition: none; }
+}

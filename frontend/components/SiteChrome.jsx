@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 
 const NO_CHROME_ROUTES = ["/role-selection", "/onboarding"];
 const PUBLIC_ROUTES_WITH_FOOTER = ["/", "/browse"];
+const REDESIGNED_ROUTES = ["/", "/browse"];
 
 // window.history.length is useless for "is there somewhere to go back to" —
 // Chromium seeds an about:blank entry in every fresh tab, so it reads >1
@@ -20,6 +21,7 @@ export function hasInAppHistory() {
 
 export default function SiteChrome({ children }) {
   const pathname = usePathname();
+  const isRedesigned = REDESIGNED_ROUTES.includes(pathname) || pathname.startsWith("/talent/");
   const showChrome = !NO_CHROME_ROUTES.includes(pathname);
   const showFooter =
     PUBLIC_ROUTES_WITH_FOOTER.includes(pathname) || pathname.startsWith("/talent/");
@@ -33,11 +35,14 @@ export default function SiteChrome({ children }) {
     return <>{children}</>;
   }
 
+  // Redesigned pages run on a single accent: orange in light mode, amber in dark.
+  const accent = isRedesigned ? "dark:[--primary:#faaa1f] dark:[--ring:#faaa1f]" : "";
+
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className={`min-h-screen bg-background flex flex-col ${accent}`}>
       <NavBar />
       <main className="flex-1">{children}</main>
-      {showFooter && <Footer />}
+      {showFooter && <Footer poster={isRedesigned} />}
     </div>
   );
 }

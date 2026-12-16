@@ -10,6 +10,7 @@ import { useRealtime } from "@/lib/RealtimeProvider";
 import { signOut } from "@/lib/client-session";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import styles from "./NavBar.module.css";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import {
   DropdownMenu,
@@ -56,6 +57,20 @@ export default function NavBar() {
     setIsMenuOpen(false);
   }, [pathname]);
 
+  // On redesigned pages the bar lies straight on the hero until the page scrolls.
+  // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
+  const isHomeHero = pathname === "/" && !isAuthenticated;
+  const isPoster = isHomeHero || pathname === "/browse" || pathname.startsWith("/talent/");
+  const [isScrolled, setIsScrolled] = useState(false);
+  useEffect(() => {
+    if (!isPoster) return;
+    const update = () => setIsScrolled(window.scrollY > 16);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [isPoster]);
+  const outlined = isPoster ? styles.outlined : "";
+
   const isTalent = user?.role === "musician";
   // Talent land on the job board, not the stats dashboard — it's their
   // entry point for browsing, saving, and applying to gigs.
@@ -79,38 +94,67 @@ export default function NavBar() {
   }
 
   return (
-    <nav className="sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border">
+    <nav
+      className={`sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border ${
+        isPoster ? `${styles.poster} ${isHomeHero ? styles.overCream : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
+      }`}
+    >
       <div className="px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <Link href={isAuthenticated ? (isStaff ? adminHref : dashboardUrl) : "/"} className="flex items-center">
-            <Image
-              src="/brand/gigpurse-wordmark-teal.png"
-              alt="GigPurse"
-              width={140}
-              height={40}
-              priority
-              className="h-7 w-auto dark:hidden"
-            />
-            <Image
-              src="/brand/gigpurse-wordmark-white-on-black.png"
-              alt="GigPurse"
-              width={140}
-              height={40}
-              priority
-              className="h-7 w-auto hidden dark:block"
-            />
+            {isPoster ? (
+              <>
+                <Image
+                  src="/brand/gigpurse-wordmark-teal.webp"
+                  alt="GigPurse"
+                  width={1825}
+                  height={502}
+                  loading="eager"
+                  unoptimized
+                  className={`h-8 md:h-9 w-auto ${styles.onCream}`}
+                />
+                <Image
+                  src="/brand/gigpurse-wordmark-white.webp"
+                  alt="GigPurse"
+                  width={1825}
+                  height={502}
+                  loading="eager"
+                  unoptimized
+                  className={`h-8 md:h-9 w-auto ${styles.onDark}`}
+                />
+              </>
+            ) : (
+              <>
+                <Image
+                  src="/brand/gigpurse-wordmark-teal.png"
+                  alt="GigPurse"
+                  width={140}
+                  height={40}
+                  priority
+                  className="h-7 w-auto dark:hidden"
+                />
+                <Image
+                  src="/brand/gigpurse-wordmark-white-on-black.png"
+                  alt="GigPurse"
+                  width={140}
+                  height={40}
+                  priority
+                  className="h-7 w-auto hidden dark:block"
+                />
+              </>
+            )}
           </Link>
 
           <div className="hidden md:flex items-center gap-1">
             <Link
               href="/browse"
-              className="px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent font-medium transition-colors"
+              className={`px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent font-medium transition-colors ${styles.first}`}
             >
               Browse Talent
             </Link>
             <Link
               href="/pricing"
-              className="px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent font-medium transition-colors"
+              className={`px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-accent font-medium transition-colors ${styles.second}`}
             >
               Pricing
             </Link>
@@ -250,7 +294,7 @@ export default function NavBar() {
                       </Button>
                     </Link>
                     <Link href="/role-selection">
-                      <Button>Create account</Button>
+                      <Button className={outlined}>Create account</Button>
                     </Link>
                   </div>
                 )}
@@ -401,12 +445,12 @@ export default function NavBar() {
             ) : (
               <div className="space-y-2 pt-2">
                 <Link href="/login" className="block" onClick={() => setIsMenuOpen(false)}>
-                  <Button variant="outline" className="w-full">
+                  <Button variant="outline" className={`w-full ${outlined}`}>
                     Sign in
                   </Button>
                 </Link>
                 <Link href="/role-selection" className="block" onClick={() => setIsMenuOpen(false)}>
-                  <Button className="w-full">Create account</Button>
+                  <Button className={`w-full ${outlined}`}>Create account</Button>
                 </Link>
               </div>
             )}

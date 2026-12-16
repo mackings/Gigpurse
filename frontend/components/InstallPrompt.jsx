@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Download, X, Share } from "lucide-react";
 
@@ -27,6 +28,7 @@ function recentlyDismissed() {
 // Safari never does at all), so we run our own banner off `beforeinstallprompt`
 // — with a manual "Add to Home Screen" hint on iOS, which has no such event.
 export default function InstallPrompt() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -74,7 +76,9 @@ export default function InstallPrompt() {
     setVisible(false);
   }
 
-  if (!visible) return null;
+  // The role picker's only button sits at the bottom of the screen, right where
+  // this banner goes; hold it back there and let it show on the next page.
+  if (!visible || pathname === "/role-selection") return null;
 
   return (
     <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 sm:w-96 z-50 animate-in slide-in-from-bottom-4 fade-in duration-300">

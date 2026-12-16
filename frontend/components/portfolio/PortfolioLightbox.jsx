@@ -3,14 +3,15 @@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { ExternalLink, Star } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { isLinkItem, isEmbeddable, domainOf } from "@/lib/portfolio-media";
 
-export default function PortfolioLightbox({ item, open, onOpenChange }) {
+export default function PortfolioLightbox({ item, open, onOpenChange, contentClassName }) {
   if (!item) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl p-0 overflow-hidden gap-0">
+      <DialogContent className={cn("sm:max-w-2xl p-0 overflow-hidden gap-0", contentClassName)}>
         <div className="bg-black flex items-center justify-center">{renderMedia(item)}</div>
         <div className="p-5 space-y-2">
           <div className="flex items-start justify-between gap-3">

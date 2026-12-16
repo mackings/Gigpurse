@@ -1,27 +1,45 @@
 import Link from "next/link";
 import Image from "next/image";
 
-export default function Footer() {
+// `poster` is the redesigned look (the brand manual's deep teal footer). Pages
+// that haven't been redesigned yet keep the original.
+const POSTER_COLORS =
+  "bg-[#104e43] text-white/85 [--foreground:#fff] [--primary:#ffe5b3] [--border:rgb(255_255_255/0.2)]";
+
+export default function Footer({ poster = false }) {
   return (
-    <footer className="bg-muted/40 border-t border-border text-muted-foreground">
+    <footer className={poster ? POSTER_COLORS : "bg-muted/40 border-t border-border text-muted-foreground"}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-10">
           <div>
             <div className="flex items-center mb-4">
-              <Image
-                src="/brand/gigpurse-wordmark-teal.png"
-                alt="GigPurse"
-                width={140}
-                height={40}
-                className="h-7 w-auto dark:hidden"
-              />
-              <Image
-                src="/brand/gigpurse-wordmark-white-on-black.png"
-                alt="GigPurse"
-                width={140}
-                height={40}
-                className="h-7 w-auto hidden dark:block"
-              />
+              {poster ? (
+                <Image
+                  src="/brand/gigpurse-wordmark-white.webp"
+                  alt="GigPurse"
+                  width={1825}
+                  height={502}
+                  unoptimized
+                  className="h-9 w-auto"
+                />
+              ) : (
+                <>
+                  <Image
+                    src="/brand/gigpurse-wordmark-teal.png"
+                    alt="GigPurse"
+                    width={140}
+                    height={40}
+                    className="h-7 w-auto dark:hidden"
+                  />
+                  <Image
+                    src="/brand/gigpurse-wordmark-white-on-black.png"
+                    alt="GigPurse"
+                    width={140}
+                    height={40}
+                    className="h-7 w-auto hidden dark:block"
+                  />
+                </>
+              )}
             </div>
             <p className="text-sm max-w-xs">Connecting Talent with clients for unforgettable events.</p>
           </div>
