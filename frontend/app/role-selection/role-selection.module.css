@@ -203,7 +203,8 @@
 .hire .description { left: var(--edge); }
 .play .word,
 .play .description { left: 55.5%; }
-/* A longer word than Hire in the same room: smaller, standing on the same line. */
+/* Both sized so the longer word, Talent, fits its panel. */
+.hire .word,
 .play .word { top: calc(31svh + var(--word) * 0.22); font-size: calc(var(--word) * 0.72); }
 /* Too long to stand beside Hire and Play, so it runs up the edge at poster size. */
 .organization .word {
@@ -331,7 +332,7 @@
   .stage .login:focus-visible { outline-color: var(--hire-ink); }
   .question { top: 4.5rem; }
   .question h1 { font-size: clamp(1.25rem, 6.1vw, 2.25rem); max-width: none; }
-  .hire .word { top: 6.75rem; }
+  .hire .word { top: 6.75rem; font-size: var(--word); }
   .hire .description { top: calc(6.75rem + var(--word) * 0.97 + 0.5rem); }
   .play .word,
   .play .description { left: var(--edge); }
