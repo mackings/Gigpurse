@@ -32,8 +32,8 @@
      every click area is built from these four numbers. */
   --a1: 42%;
   --a2: 28%;
-  --b1: 78%;
-  --b2: 64%;
+  --b1: 81%;
+  --b2: 67%;
   --hire-shape: polygon(0 0, var(--a1) 0, var(--a2) 100%, 0 100%);
   --play-shape: polygon(var(--a1) 0, var(--b1) 0, var(--b2) 100%, var(--a2) 100%);
   --organization-shape: polygon(var(--b1) 0, 100% 0, 100% 100%, var(--b2) 100%);
@@ -203,6 +203,8 @@
 .hire .description { left: var(--edge); }
 .play .word,
 .play .description { left: 55.5%; }
+/* A longer word than Hire in the same room: smaller, standing on the same line. */
+.play .word { top: calc(31svh + var(--word) * 0.22); font-size: calc(var(--word) * 0.72); }
 /* Too long to stand beside Hire and Play, so it runs up the edge at poster size. */
 .organization .word {
   top: 15%;
@@ -275,8 +277,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .stage:not([data-role]):has(.hire input:hover) { --a1: 45%; --a2: 31%; }
-  .stage:not([data-role]):has(.play input:hover) { --a1: 39%; --a2: 25%; --b1: 81%; --b2: 67%; }
-  .stage:not([data-role]):has(.organization input:hover) { --b1: 75%; --b2: 61%; }
+  .stage:not([data-role]):has(.play input:hover) { --a1: 39%; --a2: 25%; --b1: 83%; --b2: 69%; }
+  .stage:not([data-role]):has(.organization input:hover) { --b1: 78%; --b2: 64%; }
   .go button:not(:disabled):hover { background: var(--button-fill); border-color: var(--button-fill); color: var(--black); }
 }
 
@@ -333,7 +335,7 @@
   .hire .description { top: calc(6.75rem + var(--word) * 0.97 + 0.5rem); }
   .play .word,
   .play .description { left: var(--edge); }
-  .play .word { top: 47%; }
+  .play .word { top: 47%; font-size: calc(var(--word) * 0.94); }
   .play .description { top: calc(47% + var(--word) * 0.97 + 0.5rem); }
   .organization .word { top: 76.5%; right: auto; left: var(--edge); font-size: clamp(2.75rem, 13.5vw, 6rem); line-height: 0.8; writing-mode: horizontal-tb; rotate: none; }
   .organization .description { top: calc(76.5% + clamp(2.75rem, 13.5vw, 6rem) * 0.97 + 0.375rem); left: var(--edge); width: auto; font-size: 0.875rem; }

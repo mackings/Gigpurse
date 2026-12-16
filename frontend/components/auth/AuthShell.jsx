@@ -6,16 +6,16 @@ import styles from "./AuthShell.module.css";
 // choice made on /role-selection; without one it shows the G.
 const SIDES = {
   client: { word: "Hire", picture: styles.crowd },
-  musician: { word: "Play", picture: styles.performers },
+  musician: { word: "Talent", wordClass: styles.longWord, picture: styles.performers },
 };
 
 export default function AuthShell({ side, children }) {
-  const { word, picture = styles.performers } = SIDES[side] ?? {};
+  const { word, wordClass = "", picture = styles.performers } = SIDES[side] ?? {};
 
   return (
     <div className={`${styles.shell} ${posterFont.className}`}>
       <div className={styles.art} aria-hidden="true">
-        {word ? <span className={styles.word}>{word}</span> : <span className={styles.mark} />}
+        {word ? <span className={`${styles.word} ${wordClass}`}>{word}</span> : <span className={styles.mark} />}
         <span className={`${styles.picture} ${picture}`} />
       </div>
       <div className={styles.form}>{children}</div>

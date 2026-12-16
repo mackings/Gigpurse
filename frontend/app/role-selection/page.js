@@ -18,7 +18,7 @@ const roles = [
   {
     id: "musician",
     side: styles.play,
-    title: "Play",
+    title: "Talent",
     description: "Show what you can do, get discovered and book gigs.",
     action: "Sign up as Talent",
   },

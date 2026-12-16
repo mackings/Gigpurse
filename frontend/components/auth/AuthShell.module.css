@@ -90,6 +90,8 @@
   letter-spacing: -0.02em;
   animation: rise 700ms var(--out) 150ms backwards;
 }
+/* Sized to stay clear of the cut, which is further left on narrow screens. */
+.longWord { font-size: min(15.5vw, 46svh, (100vw - 35rem - var(--edge)) * 0.36); }
 .picture {
   position: absolute;
   left: 0;
@@ -159,6 +161,7 @@
   .art { position: relative; height: 13.5rem; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 2.5rem), 0 100%); animation: none; }
   .mark { left: auto; right: 8%; top: 4.5rem; width: 8rem; translate: none; }
   .word { top: 5rem; font-size: 8rem; }
+  .longWord { top: 5.25rem; font-size: 6.5rem; }
   .picture { left: auto; right: 0; }
   .mark + .performers { left: 0; right: auto; width: min(64vw, 22rem); bottom: 0; }
   .crowd { width: 100%; height: 7.5rem; opacity: 0.75; }
