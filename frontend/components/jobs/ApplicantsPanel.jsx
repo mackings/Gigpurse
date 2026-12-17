@@ -10,6 +10,7 @@ import StatusBadge from "@/components/ui/status-badge";
 import MediaThumb from "@/components/portfolio/MediaThumb";
 import EditJobModal from "@/components/jobs/EditJobModal";
 import ApplicantProfile from "@/components/jobs/ApplicantProfile";
+import JobLoadError from "@/components/jobs/JobLoadError";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -21,16 +22,25 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import MoneyTimeline, { jobTimeline } from "@/components/payments/MoneyTimeline";
+import { jobTimeline } from "@/components/payments/MoneyTimeline";
+import StepTrack from "@/components/payments/StepTrack";
 import StagesEditor, { defaultStages, stagesForApi, stagesProblem } from "@/components/milestones/StagesEditor";
 import { Switch } from "@/components/ui/switch";
-import { formatMoney, JOB_STATUS_LABELS } from "@/lib/utils";
+import { formatMoney, initials, JOB_STATUS_LABELS } from "@/lib/utils";
 import { usePricing } from "@/hooks/use-pricing";
 import { payWithPopup } from "@/lib/payment-popup";
 import { hirePaymentURL, hireErrorMessage } from "@/lib/hire-payment";
 import { MapPin, Star, Pencil, XCircle, Trash2, Loader2, Lock, UserRound, FileText, BookmarkPlus, BookmarkMinus } from "lucide-react";
 import { toast } from "sonner";
 import { LogoLoader } from "@/components/ui/logo-loader";
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import lists from "@/app/profile/tabs.module.css";
+import jobs from "@/app/jobs/jobs.module.css";
+import styles from "@/app/dashboard/client/dashboard.module.css";
+
+// Popups opened from here render outside the panel, so they bring its look along.
+const dialogClassName = `${account.dialog} ${posterFont.className}`;
 
 const APP_LABEL = {
   accepted_pending_payment: "Picked, awaiting your payment",
@@ -46,30 +56,23 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
   const [stages, setStages] = useState(() => defaultStages(app.price_bid));
   const stageProblem = inStages ? stagesProblem(stages, app.price_bid) : null;
   return (
-    <div className="p-4 rounded-xl border border-border bg-card space-y-3">
-      <div className="flex items-start gap-3">
-        <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-semibold shrink-0">
-          {(a?.name || "?").charAt(0).toUpperCase()}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="font-medium text-foreground truncate">{a?.name || "Musician"}</p>
-            <StatusBadge
-              status={app.status === "accepted_pending_payment" ? "pending" : app.status}
-              label={APP_LABEL[app.status]}
-              className="normal-case"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-xs text-muted-foreground">
+    <article className={styles.applicant}>
+      <header>
+        <span className={styles.avatar} aria-hidden="true">
+          {initials(a?.name || "?")}
+        </span>
+        <div>
+          <h4>{a?.name || "Musician"}</h4>
+          <div className={lists.meta}>
             {a?.review_count > 0 && (
-              <span className="flex items-center gap-1">
-                <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
-                {a.rating.toFixed(1)} ({a.review_count})
+              <span className={`${jobs.rating} ${styles.star}`}>
+                <Star aria-hidden="true" />
+                <strong>{a.rating.toFixed(1)}</strong> ({a.review_count})
               </span>
             )}
             {a?.location && (
-              <span className="flex items-center gap-1">
-                <MapPin className="w-3 h-3" />
+              <span>
+                <MapPin aria-hidden="true" />
                 {a.location}
               </span>
             )}
@@ -77,53 +80,60 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
             {a?.instruments?.length > 0 && <span>{a.instruments.join(", ")}</span>}
           </div>
         </div>
-      </div>
+        <span className={lists.tags}>
+          <StatusBadge
+            status={app.status === "accepted_pending_payment" ? "pending" : app.status}
+            label={APP_LABEL[app.status]}
+            className="rounded-none normal-case"
+          />
+        </span>
+      </header>
 
-      <p className="text-sm text-foreground">
+      <p className={styles.proposal}>
         {app.proposal}
-        {app.edited_at && <span className="ml-1.5 text-xs text-muted-foreground">(edited)</span>}
+        {app.edited_at && <span> (edited)</span>}
       </p>
 
       {app.portfolio_items?.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <ul className={styles.thumbs} aria-label="Work they attached">
           {app.portfolio_items.map((item, i) => (
-            <div key={item.id || i} className="w-14 h-14 rounded-lg overflow-hidden border border-border shrink-0" title={item.title}>
+            <li key={item.id || i} title={item.title}>
               <MediaThumb item={item} className="rounded-none" />
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
-      <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
-        <span className="text-sm text-muted-foreground">
-          Bid <span className="text-base font-semibold text-foreground tabular-nums">{formatMoney(app.price_bid)}</span>
-        </span>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onViewProfile(app)}>
-            <UserRound className="w-3.5 h-3.5" />
+      <footer>
+        <p>
+          Bid <strong>{formatMoney(app.price_bid)}</strong>
+        </p>
+        <div className={styles.buttons}>
+          <Button variant="outline" className={jobs.button} onClick={() => onViewProfile(app)}>
+            <UserRound aria-hidden="true" />
             View profile
           </Button>
           {app.status === "pending" && jobStatus === "open" && (
-            <Button size="sm" variant="outline" disabled={isTogglingShortlist} onClick={() => onShortlist(app.id)} className="gap-1.5">
-              {isTogglingShortlist ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
+            <Button variant="outline" className={jobs.button} disabled={isTogglingShortlist} onClick={() => onShortlist(app.id)}>
+              {isTogglingShortlist ? <Loader2 className="animate-spin" aria-hidden="true" /> : <BookmarkPlus aria-hidden="true" />}
               Shortlist
             </Button>
           )}
           {app.status === "shortlisted" && jobStatus === "open" && (
-            <Button size="sm" variant="outline" disabled={isTogglingShortlist} onClick={() => onUnshortlist(app.id)} className="gap-1.5">
-              {isTogglingShortlist ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookmarkMinus className="w-3.5 h-3.5" />}
+            <Button variant="outline" className={jobs.button} disabled={isTogglingShortlist} onClick={() => onUnshortlist(app.id)}>
+              {isTogglingShortlist ? <Loader2 className="animate-spin" aria-hidden="true" /> : <BookmarkMinus aria-hidden="true" />}
               Remove
             </Button>
           )}
           {(app.status === "pending" || app.status === "shortlisted") && jobStatus === "open" && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button size="sm" disabled={isHiring} className="gap-1.5">
-                  {isHiring ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+                <Button variant="outline" disabled={isHiring} className={`${jobs.button} ${styles.solid}`}>
+                  {isHiring ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Lock aria-hidden="true" />}
                   Hire &amp; pay
                 </Button>
               </AlertDialogTrigger>
-              <AlertDialogContent>
+              <AlertDialogContent className={`${dialogClassName} ${styles.wide}`}>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Hire {a?.name || "this musician"}?</AlertDialogTitle>
                   <AlertDialogDescription asChild>
@@ -140,13 +150,11 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
                     </div>
                   </AlertDialogDescription>
                 </AlertDialogHeader>
-                <div className="rounded-xl border border-border p-3 space-y-3">
-                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <div className={styles.stages}>
+                  <label>
                     <span>
-                      <span className="block text-sm font-medium text-foreground">Release it in stages</span>
-                      <span className="block text-xs text-muted-foreground">
-                        Pay once, then release each part as it&apos;s done. After the first release the rest can&apos;t be refunded.
-                      </span>
+                      <strong>Release it in stages</strong>
+                      <span>Pay once, then release each part as it&apos;s done. After the first release the rest can&apos;t be refunded.</span>
                     </span>
                     <Switch checked={inStages} onCheckedChange={setInStages} />
                   </label>
@@ -154,12 +162,8 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
                 </div>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Not yet</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => onHire(app, inStages ? stagesForApi(stages) : null)}
-                    disabled={!!stageProblem}
-                    className="gap-1.5"
-                  >
-                    <Lock className="w-3.5 h-3.5" />
+                  <AlertDialogAction onClick={() => onHire(app, inStages ? stagesForApi(stages) : null)} disabled={!!stageProblem}>
+                    <Lock aria-hidden="true" />
                     Continue to payment
                   </AlertDialogAction>
                 </AlertDialogFooter>
@@ -167,16 +171,16 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
             </AlertDialog>
           )}
           {(app.status === "accepted" || app.status === "accepted_pending_payment") && contractId && (
-            <Button asChild size="sm" variant={app.status === "accepted" ? "default" : "outline"} className="gap-1.5">
+            <Button asChild variant="outline" className={`${jobs.button} ${app.status === "accepted" ? styles.solid : ""}`}>
               <Link href={`/contracts/${contractId}`}>
-                <FileText className="w-3.5 h-3.5" />
+                <FileText aria-hidden="true" />
                 Open contract
               </Link>
             </Button>
           )}
         </div>
-      </div>
-    </div>
+      </footer>
+    </article>
   );
 }
 
@@ -221,7 +225,13 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
     onOpenChange(next);
   }
 
-  const { data: applications, isLoading } = useQuery({
+  const {
+    data: applications,
+    isLoading,
+    isError: applicationsError,
+    isFetching: applicationsFetching,
+    refetch: refetchApplications,
+  } = useQuery({
     queryKey: ["job-applications", job.id],
     queryFn: () => apiGet(`/jobs/applications?job_id=${job.id}`),
     enabled: open,
@@ -356,192 +366,179 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
     }
   }
 
+  const confirm = (trigger, title, description, action, actionLabel, busy, cancelLabel = "Cancel") => (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      <AlertDialogContent className={dialogClassName}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction onClick={action} disabled={busy}>
+            {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {actionLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
   return (
     <>
       <Sheet open={open} onOpenChange={handleOpenChange}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle className="truncate">{viewing ? viewing.applicant?.name || "Applicant" : job.title}</SheetTitle>
-            <SheetDescription className="sr-only">{viewing ? "Applicant profile" : "Job details and applicants"}</SheetDescription>
+        <SheetContent className={`${account.sheet} ${jobs.sheet} ${posterFont.className}`}>
+          <SheetHeader className="sr-only">
+            <SheetTitle>{viewing ? viewing.applicant?.name || "Applicant" : job.title}</SheetTitle>
+            <SheetDescription>{viewing ? "Applicant profile" : "Job details and applicants"}</SheetDescription>
           </SheetHeader>
-          <div ref={scrollRef} className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-5">
-            {viewing ? (
-              <ApplicantProfile musicianId={viewing.musician_id} application={viewing} onBack={backToList} />
-            ) : (
-            <>
-            <div className="rounded-xl border border-border p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} className="normal-case" />
-                <span className="text-sm text-muted-foreground">
-                  Budget <span className="font-semibold text-foreground tabular-nums">{formatMoney(job.budget)}</span>
-                </span>
+          <div ref={scrollRef} className={jobs.panel}>
+            <header className={jobs.panelHead}>
+              <div className={jobs.titleRow}>
+                <h2>{viewing ? viewing.applicant?.name || "Applicant" : job.title}</h2>
               </div>
-              <MoneyTimeline {...timeline} />
-              <p className="text-sm text-muted-foreground flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                {job.location}
-              </p>
-              <p className="text-sm text-foreground line-clamp-3">{job.description}</p>
-              <div className="flex gap-2 pt-1 flex-wrap">
-                {editable && (
-                  <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
-                    <Pencil className="w-3.5 h-3.5" />
-                    Edit gig
-                  </Button>
-                )}
-                {job.status === "open" && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive">
-                        <XCircle className="w-3.5 h-3.5" />
-                        Close job
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Close this gig?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          It&apos;ll stop accepting applications immediately. Anyone with a pending or shortlisted application will
-                          be notified.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={closeJob} disabled={isClosing} className="gap-1.5">
-                          {isClosing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                          Close job
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
-                {deletable && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="outline" className="gap-1.5 text-destructive hover:text-destructive">
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Delete
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete this gig?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Nobody has applied yet, so this removes it for good. It can&apos;t be undone.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={deleteJob} disabled={isDeleting} className="gap-1.5">
-                          {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                          Delete
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
-              </div>
-            </div>
+              {!viewing && (
+                <div className={jobs.headMeta}>
+                  <span className={`${lists.tags} ${styles.onTeal}`}>
+                    <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} className="rounded-none normal-case" />
+                  </span>
+                  {job.location && (
+                    <span>
+                      <MapPin aria-hidden="true" />
+                      {job.location}
+                    </span>
+                  )}
+                  <span>
+                    Budget <strong>{formatMoney(job.budget)}</strong>
+                  </span>
+                </div>
+              )}
+            </header>
 
-            {job.status === "pending_hire_funding" && (
-              <div className="rounded-xl border border-primary/40 bg-primary/5 p-4 space-y-3">
-                <div>
-                  <p className="font-semibold text-foreground">
-                    You picked {picked?.applicant?.name || "a musician"}. Pay to confirm the hire.
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-0.5">
-                    {picked ? `Their bid is ${formatMoney(picked.price_bid)}. ` : ""}The money stays in escrow until you release
-                    it. Other applicants are told the gig is filled only once you&apos;ve paid.
-                  </p>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  <Button size="sm" onClick={payPicked} disabled={!!hireBusy} className="gap-1.5">
-                    {hireBusy === "pay" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
-                    Pay now
-                  </Button>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button size="sm" variant="outline" disabled={!!hireBusy} className="gap-1.5">
-                        {hireBusy === "cancel" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
-                        Cancel hire
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Cancel this hire?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Nothing has been paid, so the gig goes back on the board and you can pick someone else. If a payment
-                          you started goes through afterwards, it&apos;s refunded automatically.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Keep the hire</AlertDialogCancel>
-                        <AlertDialogAction onClick={cancelHire}>Cancel hire</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-foreground">
-                  Applicants {applications?.length > 0 && `(${applications.length})`}
-                </h3>
-                {shortlistedCount > 0 && (
-                  <div className="flex items-center gap-1 rounded-full bg-muted p-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setTab("all")}
-                      className={`px-2.5 py-1 rounded-full font-medium transition-colors ${tab === "all" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
-                    >
-                      All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTab("shortlisted")}
-                      className={`px-2.5 py-1 rounded-full font-medium transition-colors ${tab === "shortlisted" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}
-                    >
-                      Shortlisted ({shortlistedCount})
-                    </button>
-                  </div>
-                )}
-              </div>
-              {isLoading ? (
-                <div className="flex justify-center py-8">
-                  <LogoLoader size="sm" />
-                </div>
-              ) : visibleApplications?.length ? (
-                <div className="space-y-3">
-                  {visibleApplications.map((app) => (
-                    <ApplicantRow
-                      key={app.id}
-                      app={app}
-                      jobStatus={job.status}
-                      contractId={contractIdByMusician[app.musician_id]}
-                      onHire={hire}
-                      isHiring={hiringId === app.id}
-                      onShortlist={shortlist}
-                      onUnshortlist={unshortlist}
-                      isTogglingShortlist={togglingShortlistId === app.id}
-                      onViewProfile={viewProfile}
-                    />
-                  ))}
-                </div>
-              ) : tab === "shortlisted" ? (
-                <p className="text-sm text-muted-foreground">No shortlisted applicants yet.</p>
+            <div className={jobs.stacked}>
+              {viewing ? (
+                <ApplicantProfile musicianId={viewing.musician_id} application={viewing} onBack={backToList} />
               ) : (
-                <p className="text-sm text-muted-foreground">No applications yet.</p>
+                <>
+                  <section className={styles.gig}>
+                    <StepTrack {...timeline} label="Where this gig is" />
+                    {job.description && <p className={jobs.summary}>{job.description}</p>}
+                    {(editable || job.status === "open" || deletable) && (
+                      <div className={styles.buttons}>
+                        {editable && (
+                          <Button variant="outline" className={jobs.button} onClick={() => setEditOpen(true)}>
+                            <Pencil aria-hidden="true" />
+                            Edit gig
+                          </Button>
+                        )}
+                        {job.status === "open" &&
+                          confirm(
+                            <Button variant="outline" className={`${jobs.button} ${styles.danger}`}>
+                              <XCircle aria-hidden="true" />
+                              Close job
+                            </Button>,
+                            "Close this gig?",
+                            "It'll stop accepting applications immediately. Anyone with a pending or shortlisted application will be notified.",
+                            closeJob,
+                            "Close job",
+                            isClosing
+                          )}
+                        {deletable &&
+                          confirm(
+                            <Button variant="outline" className={`${jobs.button} ${styles.danger}`}>
+                              <Trash2 aria-hidden="true" />
+                              Delete
+                            </Button>,
+                            "Delete this gig?",
+                            "Nobody has applied yet, so this removes it for good. It can't be undone.",
+                            deleteJob,
+                            "Delete",
+                            isDeleting
+                          )}
+                      </div>
+                    )}
+                  </section>
+
+                  {job.status === "pending_hire_funding" && (
+                    <section className={jobs.application}>
+                      <h3>You picked {picked?.applicant?.name || "a musician"}. Pay to confirm the hire.</h3>
+                      <p>
+                        {picked ? `Their bid is ${formatMoney(picked.price_bid)}. ` : ""}The money stays in escrow until you release it.
+                        Other applicants are told the gig is filled only once you&apos;ve paid.
+                      </p>
+                      <div className={styles.buttons}>
+                        <Button variant="outline" onClick={payPicked} disabled={!!hireBusy} className={`${jobs.button} ${styles.solid}`}>
+                          {hireBusy === "pay" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Lock aria-hidden="true" />}
+                          Pay now
+                        </Button>
+                        {confirm(
+                          <Button variant="outline" disabled={!!hireBusy} className={jobs.button}>
+                            {hireBusy === "cancel" ? <Loader2 className="animate-spin" aria-hidden="true" /> : <XCircle aria-hidden="true" />}
+                            Cancel hire
+                          </Button>,
+                          "Cancel this hire?",
+                          "Nothing has been paid, so the gig goes back on the board and you can pick someone else. If a payment you started goes through afterwards, it's refunded automatically.",
+                          cancelHire,
+                          "Cancel hire",
+                          false,
+                          "Keep the hire"
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  <section className={jobs.sections}>
+                    <div className={styles.applicantsHead}>
+                      <h3>Applicants {applications?.length > 0 && `(${applications.length})`}</h3>
+                      {shortlistedCount > 0 && (
+                        <div className={styles.toggle} role="group" aria-label="Show">
+                          <button type="button" aria-pressed={tab === "all"} onClick={() => setTab("all")}>
+                            All
+                          </button>
+                          <button type="button" aria-pressed={tab === "shortlisted"} onClick={() => setTab("shortlisted")}>
+                            Shortlisted ({shortlistedCount})
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    {isLoading ? (
+                      <div className={styles.loading}>
+                        <LogoLoader size="sm" />
+                      </div>
+                    ) : applicationsError && !applications?.length ? (
+                      <JobLoadError title="The applicants didn't load" onRetry={refetchApplications} retrying={applicationsFetching}>
+                        Check your connection, then try again.
+                      </JobLoadError>
+                    ) : visibleApplications?.length ? (
+                      <div className={lists.list}>
+                        {visibleApplications.map((app) => (
+                          <ApplicantRow
+                            key={app.id}
+                            app={app}
+                            jobStatus={job.status}
+                            contractId={contractIdByMusician[app.musician_id]}
+                            onHire={hire}
+                            isHiring={hiringId === app.id}
+                            onShortlist={shortlist}
+                            onUnshortlist={unshortlist}
+                            isTogglingShortlist={togglingShortlistId === app.id}
+                            onViewProfile={viewProfile}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className={lists.empty}>{tab === "shortlisted" ? "No shortlisted applicants yet." : "No applications yet."}</p>
+                    )}
+                  </section>
+                </>
               )}
             </div>
-            </>
-            )}
           </div>
         </SheetContent>
       </Sheet>
 
-      <EditJobModal job={job} open={editOpen} onOpenChange={setEditOpen} />
+      <EditJobModal job={job} open={editOpen} onOpenChange={setEditOpen} dialogClassName={dialogClassName} />
     </>
   );
 }

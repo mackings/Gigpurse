@@ -19,10 +19,8 @@ export default function AccountSettingsHeader() {
         { href: "/profile/contracts", label: "Contracts" },
         { href: "/profile/bookings", label: "Bookings" },
       ]
-    : [
-        { href: "/profile", label: "Profile" },
-        { href: "/profile/bookings", label: "Bookings" },
-      ];
+    : // A client's bookings live on their dashboard.
+      [{ href: "/profile", label: "Profile" }];
 
   return (
     <>

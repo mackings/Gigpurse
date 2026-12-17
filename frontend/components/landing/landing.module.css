@@ -39,7 +39,7 @@
   --tint-a: var(--white);
 
   overflow: clip;
-  font-size: 1.0625rem;
+  font-size: var(--d-body);
   line-height: 1.5;
 }
 :global(.dark) .page {
@@ -72,7 +72,7 @@
 
 /* ---- Shared pieces ---- */
 .title {
-  font-size: clamp(3rem, 7vw, 7rem);
+  font-size: var(--d-hero);
   font-weight: 600;
   font-stretch: 75%;
   line-height: 0.9;
@@ -90,7 +90,7 @@
   line-height: 1.2;
 }
 .tag svg { width: 1.125rem; height: 1.125rem; flex: none; }
-.lede { max-width: 34rem; color: var(--loud-text); font-size: 1.1875rem; }
+.lede { max-width: 34rem; color: var(--loud-text); font-size: var(--d-name); }
 /* One outlined button, two destinations. The divider slides towards the
    half you point at, and that half fills in. */
 .split {
@@ -131,7 +131,7 @@
   gap: 0.625rem;
   min-height: 3.75rem;
   padding: 0.5rem 2rem;
-  font-size: 1.375rem;
+  font-size: var(--d-subtitle);
   font-weight: 500;
   font-stretch: 85%;
   line-height: 1;
@@ -209,7 +209,7 @@
 .heroCopy > :nth-child(5) { animation-delay: 280ms; }
 .headline {
   margin: 1.25rem 0 1.5rem;
-  font-size: clamp(3.25rem, min(7.4vw, 14svh), 8rem);
+  font-size: calc(var(--d-hero) * 2); /* twice the page-title size */
   font-weight: 700;
   font-stretch: 75%;
   line-height: 0.92;
@@ -227,8 +227,8 @@
 .hero .lede { max-width: 31rem; }
 .stats { display: flex; gap: clamp(1.25rem, 2.5vw, 2.5rem); }
 .stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
-.stats dd { font-size: 2.5rem; font-weight: 700; font-stretch: 75%; line-height: 1; font-variant-numeric: tabular-nums; }
-.stats dt { color: var(--loud-text); font-size: 0.9375rem; }
+.stats dd { font-size: var(--d-title); font-weight: 700; font-stretch: 75%; line-height: 1; font-variant-numeric: tabular-nums; }
+.stats dt { color: var(--loud-text); font-size: var(--d-small); }
 .rating {
   position: absolute;
   right: var(--edge);
@@ -251,7 +251,7 @@
   color: var(--white);
   border: 2px solid var(--white);
   border-radius: 50%;
-  font-size: 0.75rem;
+  font-size: var(--d-fine);
   font-weight: 600;
 }
 .initials span + span { margin-left: -0.5rem; }
@@ -282,9 +282,9 @@
 .how[data-in-view] .howSeam { clip-path: inset(0 0 0 52%); }
 .howGrid { display: grid; grid-template-columns: 41% 37%; justify-content: space-between; gap: 3.5rem 0; align-items: end; }
 .how .title { color: var(--paper-ink); }
-.howIntro { max-width: 26rem; color: var(--seam-text); font-size: 1.25rem; }
+.howIntro { max-width: 26rem; color: var(--seam-text); font-size: var(--d-lead); }
 .steps { align-self: start; }
-.steps h3 { margin-bottom: 1.5rem; font-size: 1.25rem; font-weight: 500; }
+.steps h3 { margin-bottom: 1.5rem; font-size: var(--d-lead); font-weight: 500; }
 .steps ol { display: grid; gap: 2rem; }
 .steps li {
   display: grid;
@@ -298,7 +298,7 @@
 .how[data-in-view] .steps li { transform: none; opacity: 1; }
 .stepIcon { display: grid; place-items: center; height: 3.5rem; background: var(--step-bg); color: var(--step-ink); }
 .stepIcon svg { width: 1.5rem; height: 1.5rem; }
-.steps h4 { margin-bottom: 0.25rem; font-size: clamp(1.75rem, 2.4vw, 2.25rem); font-weight: 600; font-stretch: 75%; line-height: 1; letter-spacing: -0.01em; }
+.steps h4 { margin-bottom: 0.25rem; font-size: var(--d-title); font-weight: 600; font-stretch: 75%; line-height: 1; letter-spacing: -0.01em; }
 .steps li p { max-width: 28rem; }
 .forClients { --step-bg: var(--accent); --step-ink: var(--black); color: var(--paper-ink); }
 .forClients li p { color: var(--paper-text); }
@@ -313,7 +313,7 @@
 }
 .categoriesHead { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; margin-bottom: 3rem; padding-inline: var(--edge); }
 .categories .title { margin-bottom: 1rem; color: var(--wall-ink); }
-.categoriesHead p { color: var(--wall-text); font-size: 1.1875rem; }
+.categoriesHead p { color: var(--wall-text); font-size: var(--d-name); }
 .allLink {
   flex: none;
   display: inline-flex;
@@ -321,7 +321,7 @@
   gap: 0.5rem;
   min-height: 2.75rem;
   color: var(--wall-ink);
-  font-size: 1.1875rem;
+  font-size: var(--d-name);
   font-weight: 500;
   text-decoration: underline 2px;
   text-underline-offset: 0.3em;
@@ -377,9 +377,9 @@
   min-height: 11rem;
 }
 .wall li:first-child .posterText { left: var(--edge); width: calc(100% - var(--edge) - 1.5rem); }
-.posterCount { font-size: 1.125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.posterText h3 { font-size: clamp(1.2rem, 2vw, 2.5rem); font-weight: 600; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.015em; }
-.posterDescription { max-width: 17rem; font-size: 1rem; line-height: 1.4; }
+.posterCount { font-size: var(--d-name); font-weight: 500; font-variant-numeric: tabular-nums; }
+.posterText h3 { font-size: var(--d-title); font-weight: 600; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.015em; }
+.posterDescription { max-width: 17rem; font-size: var(--d-body); line-height: 1.4; }
 
 /* ---- Closing ---- */
 .cta {
@@ -402,7 +402,7 @@
   --talent-ink: var(--black);
 }
 .ctaCopy { display: grid; justify-items: start; gap: 1.5rem; max-width: 52rem; }
-.cta .title { font-size: clamp(3rem, 8vw, 8.5rem); }
+.cta .title { font-size: var(--d-hero); }
 .cta .split { margin-top: 0.5rem; }
 .ctaMark {
   position: absolute;
@@ -468,7 +468,7 @@
 @media (max-width: 80rem) {
   .posterIcon { left: 1.25rem; }
   .posterText { left: 1.25rem; width: calc(100% - 2.5rem); min-height: 12.5rem; }
-  .posterDescription { font-size: 0.9375rem; }
+  .posterDescription { font-size: var(--d-small); }
 }
 
 /* ---- Stacked ---- */
@@ -481,14 +481,14 @@
   .heroMark { top: auto; bottom: 2.5rem; left: 70%; width: min(64vw, 27rem); height: auto; translate: -50% 0; }
   .heroBand,
   :global(.dark) .heroBand { right: -12%; width: 124%; }
-  .headline { font-size: clamp(2.75rem, 14.2vw, 8rem); }
+  .headline { font-size: calc(var(--d-hero) * 2); }
   /* The edge keeps the white strip apart from the white G behind it. */
   .rating { right: auto; left: var(--edge); bottom: 1.25rem; box-shadow: 0 0 0 4px var(--teal); }
 
   .how { padding-bottom: 0; }
   .howSeam { display: none; }
   .howGrid { grid-template-columns: 1fr; gap: 1.25rem; }
-  .howIntro { color: var(--paper-text); font-size: 1.125rem; }
+  .howIntro { color: var(--paper-text); font-size: var(--d-name); }
   .forClients { margin-top: 2rem; }
   .forTalent {
     margin: 2rem calc(var(--edge) * -1) 0;
@@ -506,12 +506,12 @@
   .wall li:first-child .posterText { left: var(--edge); bottom: 1.25rem; width: calc(100% - var(--edge) * 2); min-height: 0; gap: 0.25rem; }
   .wall li .posterIcon,
   .wall li:first-child .posterIcon { top: 1.25rem; left: var(--edge); }
-  .posterText h3 { font-size: 2.25rem; }
+  .posterText h3 { font-size: var(--d-title); }
   .posterCount { position: absolute; right: 0; bottom: 0; }
   .posterDescription { max-width: 75%; }
 
   .cta { padding-top: 3.5rem; padding-bottom: 17rem; }
-  .cta .title { font-size: clamp(3rem, 14vw, 7rem); }
+  .cta .title { font-size: var(--d-hero); }
   .ctaCrowd { mask-size: auto 100%, 100% 100%; }
   .ctaMark { top: auto; right: -18%; bottom: -2rem; width: min(90vw, 23rem); }
 }
@@ -519,9 +519,9 @@
 
 @media (max-width: 37.5rem) {
   .split { width: 100%; }
-  .split a { padding-inline: 0.5rem; font-size: clamp(1.0625rem, 5vw, 1.375rem); }
-  .stats dd { font-size: 2rem; }
-  .stats dt { font-size: 0.875rem; }
+  .split a { padding-inline: 0.5rem; font-size: var(--d-subtitle); }
+  .stats dd { font-size: var(--d-heading); }
+  .stats dt { font-size: var(--d-small); }
 }
 
 /* ---- Phones: the shared sizes in globals.css ---- */

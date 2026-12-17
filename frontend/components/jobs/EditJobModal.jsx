@@ -18,11 +18,11 @@ import {
 } from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { apiPut } from "@/lib/api";
-import { JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
+import { cn, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
 import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
-export default function EditJobModal({ job, trigger, open, onOpenChange }) {
+export default function EditJobModal({ job, trigger, open, onOpenChange, dialogClassName }) {
   const queryClient = useQueryClient();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [skillInput, setSkillInput] = useState("");
@@ -68,7 +68,7 @@ export default function EditJobModal({ job, trigger, open, onOpenChange }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className={cn("sm:max-w-lg", dialogClassName)}>
         <DialogHeader>
           <DialogTitle>Edit gig</DialogTitle>
           <DialogDescription>Applicants with a pending application will be notified this gig was updated.</DialogDescription>
@@ -196,9 +196,9 @@ export default function EditJobModal({ job, trigger, open, onOpenChange }) {
             {form.skills.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {form.skills.map((s) => (
-                  <span key={s} className="flex items-center gap-1 text-xs font-medium bg-muted text-foreground rounded-full pl-2.5 pr-1.5 py-1">
+                  <span key={s} className="flex items-center gap-1 text-xs font-medium bg-muted text-foreground pl-2.5 pr-1.5 py-1">
                     {s}
-                    <button type="button" onClick={() => removeSkill(s)} className="hover:text-destructive">
+                    <button type="button" onClick={() => removeSkill(s)} className="hover:text-destructive" aria-label={`Remove ${s}`}>
                       <X className="w-3 h-3" />
                     </button>
                   </span>

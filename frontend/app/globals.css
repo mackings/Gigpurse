@@ -113,6 +113,17 @@
   --m-small: 0.875rem;
   --m-fine: 0.8125rem;
   --m-field: 1rem;
+  /* Text sizes on wider screens, matched to everyday app pages such as
+     Upwork's: 14px body, 15px names, 24-28px page titles. */
+  --d-hero: 1.75rem;
+  --d-title: 1.5rem;
+  --d-heading: 1.25rem;
+  --d-subtitle: 1.0625rem;
+  --d-lead: 1rem;
+  --d-name: 0.9375rem;
+  --d-body: 0.875rem;
+  --d-small: 0.8125rem;
+  --d-fine: 0.75rem;
   --sidebar: oklch(0.99 0 0);
   --sidebar-foreground: #1a1a1a;
   --sidebar-primary: #ec5e10;
@@ -121,6 +132,21 @@
   --sidebar-accent-foreground: #104e43;
   --sidebar-border: oklch(0.91 0 0);
   --sidebar-ring: #ec5e10;
+}
+
+/* On phones the wider-screen sizes hand over to the phone scale. */
+@media (max-width: 40rem) {
+  :root {
+    --d-hero: var(--m-hero);
+    --d-title: var(--m-title);
+    --d-heading: var(--m-subtitle);
+    --d-subtitle: var(--m-name);
+    --d-lead: var(--m-field);
+    --d-name: var(--m-name);
+    --d-body: var(--m-body);
+    --d-small: var(--m-small);
+    --d-fine: var(--m-fine);
+  }
 }
 
 .dark {
@@ -181,4 +207,19 @@
   html {
     @apply font-sans;
   }
+}
+
+/* ---- Side rail (components/SideRail.jsx) ----
+   Signed-in accounts on wider screens: the rail takes the top bar's place.
+   Heroes that ran under the top bar read --bar (room left at their top) and
+   --bar-pull (how far they slide up under it). */
+@media (min-width: 48rem) {
+  html[data-rail] [data-chrome]:not([data-norail]) {
+    --bar: 1.5rem;
+    --bar-pull: 0rem;
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+  html[data-rail] [data-chrome]:not([data-norail]) > aside { display: flex; }
+  html[data-rail] [data-chrome]:not([data-norail]) [data-topbar] { display: none; }
 }

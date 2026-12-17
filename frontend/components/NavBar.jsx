@@ -63,7 +63,7 @@ export default function NavBar() {
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
   const isAuthPage = AUTH_ROUTES.includes(pathname);
-  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname);
+  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || pathname === "/dashboard/client";
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;
@@ -81,6 +81,8 @@ export default function NavBar() {
   // Talent edit their extended profile through the onboarding wizard;
   // clients get the simpler single-page form at /profile itself.
   const profileHref = isTalent ? "/onboarding" : "/profile";
+  // A client's bookings live on their dashboard.
+  const bookingsHref = isTalent ? "/profile/bookings" : "/dashboard/client?show=bookings";
   // Moderators only have access to /admin/disputes; admins get the full dashboard.
   const canSeeAdminLink = user?.role === "admin" || user?.role === "moderator";
   const adminHref = user?.role === "moderator" ? "/admin/disputes" : "/admin";
@@ -98,6 +100,7 @@ export default function NavBar() {
 
   return (
     <nav
+      data-topbar=""
       className={`sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border ${
         isPoster ? `${styles.poster} ${isHomeHero ? styles.overWhite : ""} ${isAuthPage ? styles.overForm : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
       }`}
@@ -257,7 +260,7 @@ export default function NavBar() {
                         )}
                         {!isStaff && (
                           <DropdownMenuItem asChild>
-                            <Link href="/profile/bookings">
+                            <Link href={bookingsHref}>
                               <CalendarCheck className="w-4 h-4 mr-2" />
                               Bookings
                             </Link>
@@ -419,7 +422,7 @@ export default function NavBar() {
                 )}
                 {!isStaff && (
                   <Link
-                    href="/profile/bookings"
+                    href={bookingsHref}
                     className="flex items-center gap-2 p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                     onClick={() => setIsMenuOpen(false)}
                   >

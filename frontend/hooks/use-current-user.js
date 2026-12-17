@@ -13,6 +13,8 @@ export function useCurrentUser() {
   return {
     user: query.data ?? null,
     isLoading: query.isLoading,
+    // 401: the session was refused (expired, or from another server).
+    signedOut: query.error?.status === 401,
     isAuthenticated: !!query.data && !query.isError,
     refetch: query.refetch,
   };

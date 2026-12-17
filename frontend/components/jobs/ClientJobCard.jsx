@@ -6,26 +6,19 @@ import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
-import IconBadge from "@/components/ui/icon-badge";
 import ApplicantsPanel from "@/components/jobs/ApplicantsPanel";
-import MoneyTimeline, { jobTimeline } from "@/components/payments/MoneyTimeline";
-import { formatMoney, postedAgo, JOB_STATUS_LABELS } from "@/lib/utils";
+import JobIcon from "@/components/jobs/JobIcon";
+import StepTrack from "@/components/payments/StepTrack";
+import { jobTimeline } from "@/components/payments/MoneyTimeline";
+import { formatMoney, plural, postedAgo, JOB_STATUS_LABELS } from "@/lib/utils";
 import { instrumentIcon } from "@/lib/instrument-icons";
 import { payWithPopup } from "@/lib/payment-popup";
 import { hirePaymentURL, hireErrorMessage } from "@/lib/hire-payment";
-import { ChevronRight, FileText, Loader2, Lock, MapPin, Rocket, Users } from "lucide-react";
+import { ChevronRight, Clock, FileText, Loader2, Lock, MapPin, Rocket, Users } from "lucide-react";
 import { toast } from "sonner";
-
-const STATUS_COLOR = {
-  pending_funding: "bg-status-warning",
-  open: "bg-status-info",
-  pending_hire_funding: "bg-primary",
-  active: "bg-primary",
-  completed: "bg-status-success",
-  disputed: "bg-status-critical",
-  closed: "bg-muted-foreground",
-};
-
+import lists from "@/app/profile/tabs.module.css";
+import jobs from "@/app/jobs/jobs.module.css";
+import styles from "@/app/dashboard/client/dashboard.module.css";
 
 // What's next on this gig, in a sentence.
 function nextStep(job) {
@@ -75,91 +68,94 @@ export default function ClientJobCard({ job }) {
     }
   }
 
-  const stop = (fn) => (e) => {
-    e.stopPropagation();
-    fn?.();
-  };
+  const posted = postedAgo(job.created_at);
+  const openPanel = () => setPanelOpen(true);
 
   let action;
   if (isDraft) {
     action = (
-      <Button size="sm" className="gap-1.5" onClick={stop(() => goLiveMutation.mutate())} disabled={goLiveMutation.isPending}>
-        {goLiveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Rocket className="w-3.5 h-3.5" />}
+      <Button variant="outline" className={styles.solid} onClick={() => goLiveMutation.mutate()} disabled={goLiveMutation.isPending}>
+        {goLiveMutation.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Rocket aria-hidden="true" />}
         Go live
       </Button>
     );
   } else if (job.status === "pending_hire_funding" && job.contract_id) {
     action = (
-      <Button size="sm" className="gap-1.5" onClick={stop(pay)} disabled={paying}>
-        {paying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Lock className="w-3.5 h-3.5" />}
+      <Button variant="outline" className={styles.solid} onClick={pay} disabled={paying}>
+        {paying ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Lock aria-hidden="true" />}
         Pay now
       </Button>
     );
   } else if (["active", "completed", "disputed"].includes(job.status) && job.contract_id) {
     action = (
-      <Button asChild size="sm" variant="outline" className="gap-1.5" onClick={stop()}>
+      <Button asChild variant="outline">
         <Link href={`/contracts/${job.contract_id}`}>
-          <FileText className="w-3.5 h-3.5" />
+          <FileText aria-hidden="true" />
           Open contract
         </Link>
       </Button>
     );
-  } else {
-    action = (
-      <span className="flex items-center gap-1 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
-        {job.status === "open" && job.application_count > 0 ? "Review applicants" : "Details"}
-        <ChevronRight className="w-4 h-4" />
-      </span>
-    );
   }
 
+  // The title is a button stretched over the card: the whole card opens the
+  // gig's panel, and the action button above it still works on its own.
   return (
     <>
       <article
-        role="button"
-        tabIndex={0}
-        onClick={() => setPanelOpen(true)}
-        onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && setPanelOpen(true)}
-        className={`group bg-card rounded-2xl border p-5 space-y-4 cursor-pointer transition-all duration-200 hover:shadow-lg hover:shadow-black/5 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-primary ${
-          job.status === "pending_hire_funding" ? "border-primary/40" : "border-border hover:border-primary/30"
-        }`}
+        className={`${lists.card} ${jobs.card}`}
+        data-closed={job.status === "closed" || undefined}
+        data-attention={job.status === "pending_hire_funding" || undefined}
       >
-        <header className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <IconBadge icon={instrumentIcon(job.instrument)} color={STATUS_COLOR[job.status] || "bg-muted-foreground"} />
-            <div className="min-w-0">
-              <h3 className="font-semibold text-foreground truncate" title={job.title}>
+        <header className={jobs.cardTop}>
+          <JobIcon icon={instrumentIcon(job.instrument)} />
+          <div>
+            <h3>
+              <button type="button" className={`${lists.cover} ${styles.opener}`} onClick={openPanel} aria-haspopup="dialog">
                 {job.title}
-              </h3>
-              <div className="flex items-center gap-x-3 gap-y-1 flex-wrap mt-1 text-xs text-muted-foreground">
-                <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} className="normal-case" />
-                {job.location && (
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3 h-3 shrink-0" />
-                    {job.location}
-                  </span>
-                )}
-                {job.status === "open" && (
-                  <span className="flex items-center gap-1">
-                    <Users className="w-3 h-3 shrink-0" />
-                    {job.application_count || 0}
-                  </span>
-                )}
-                {postedAgo(job.created_at) && <span className="hidden sm:inline">{postedAgo(job.created_at)}</span>}
-              </div>
-            </div>
-          </div>
-          <div className="text-right shrink-0">
-            <p className="text-xl font-bold text-foreground tabular-nums leading-tight">{formatMoney(job.budget)}</p>
-            <p className="text-[11px] text-muted-foreground">budget</p>
+              </button>
+            </h3>
+            <p className={jobs.budget}>
+              {formatMoney(job.budget)} <small>budget</small>
+            </p>
           </div>
         </header>
 
-        <MoneyTimeline {...jobTimeline(job.status)} />
+        <div className={lists.meta}>
+          <span className={lists.tags}>
+            <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} className="rounded-none normal-case" />
+          </span>
+          {job.location && (
+            <span>
+              <MapPin aria-hidden="true" />
+              {job.location}
+            </span>
+          )}
+          {job.status === "open" && (
+            <span>
+              <Users aria-hidden="true" />
+              {plural(job.application_count || 0, "applicant")}
+            </span>
+          )}
+          {posted && (
+            <span>
+              <Clock aria-hidden="true" />
+              {posted}
+            </span>
+          )}
+        </div>
 
-        <footer className="flex items-center justify-between gap-3 pt-3 border-t border-border/70 flex-wrap">
-          <p className="text-sm text-muted-foreground min-w-0">{nextStep(job)}</p>
-          <div className="shrink-0">{action}</div>
+        <StepTrack {...jobTimeline(job.status)} label="Where this gig is" />
+
+        <footer className={lists.foot}>
+          <p className={jobs.note}>{nextStep(job)}</p>
+          {action ? (
+            <div className={lists.above}>{action}</div>
+          ) : (
+            <span className={lists.more}>
+              {job.status === "open" && job.application_count > 0 ? "Review applicants" : "Details"}
+              <ChevronRight aria-hidden="true" />
+            </span>
+          )}
         </footer>
       </article>
 

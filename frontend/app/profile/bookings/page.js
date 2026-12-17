@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useDirectHires } from "@/hooks/use-direct-hire";
@@ -30,6 +31,20 @@ export default function BookingsPage() {
   const { user } = useCurrentUser();
   const { requests, isLoading } = useDirectHires();
   const [status, setStatus] = useState("all");
+  const router = useRouter();
+  const isClient = user?.role === "client";
+
+  // A client's bookings moved to their dashboard; old links still land there.
+  useEffect(() => {
+    if (isClient) router.replace("/dashboard/client?show=bookings");
+  }, [isClient, router]);
+  if (isClient) {
+    return (
+      <div className={styles.loading}>
+        <LogoLoader />
+      </div>
+    );
+  }
 
   const filtered = status === "all" ? requests : requests.filter((r) => r.status === status);
   const sorted = [...filtered].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));

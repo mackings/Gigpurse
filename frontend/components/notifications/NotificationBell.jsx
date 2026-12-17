@@ -20,7 +20,7 @@ function unit(n, label) {
   return `${n} ${label}${n === 1 ? "" : "s"} ago`;
 }
 
-function timeAgo(dateStr) {
+export function timeAgo(dateStr) {
   const date = new Date(dateStr);
   const diffMs = Date.now() - date.getTime();
   // Guards against bad/missing timestamps (e.g. an unset date) rendering as

@@ -59,7 +59,6 @@ export default function JobsView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isMusician = user?.role === "musician";
-  const [tab, setTab] = useState("best");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [filterPopoverOpen, setFilterPopoverOpen] = useState(false);
 
@@ -67,8 +66,17 @@ export default function JobsView() {
   // browser back button naturally closes it, matching how Upwork's own job
   // detail panel behaves.
   const openJobId = searchParams.get("job");
-  const openJob = (id) => router.push(`${pathname}?job=${id}`, { scroll: false });
-  const closeJob = () => router.push(pathname, { scroll: false });
+  // The tab lives there too (?tab=saved), so the side menu can link to one.
+  const tab = TABS.some((t) => t.value === searchParams.get("tab")) ? searchParams.get("tab") : "best";
+  const urlFor = (nextTab, job) => {
+    const query = new URLSearchParams();
+    if (nextTab !== "best") query.set("tab", nextTab);
+    if (job) query.set("job", job);
+    return query.size ? `${pathname}?${query}` : pathname;
+  };
+  const setTab = (next) => router.replace(urlFor(next), { scroll: false });
+  const openJob = (id) => router.push(urlFor(tab, id), { scroll: false });
+  const closeJob = () => router.push(urlFor(tab), { scroll: false });
 
   // Non-musicians (or an unauthenticated visitor) never see the tab bar, so
   // silently treat them as if "Most recent" were selected — "Best matches"

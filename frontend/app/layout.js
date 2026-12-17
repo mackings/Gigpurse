@@ -27,6 +27,10 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        {/* Lays the page out for the side rail before it draws, when the last visit was signed in. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{localStorage.getItem("gp_rail")&&(document.documentElement.dataset.rail="")}catch(e){}` }} />
+      </head>
       <body className="min-h-full flex flex-col font-sans bg-background text-foreground" suppressHydrationWarning>
         <Providers>
           <SiteChrome>{children}</SiteChrome>
