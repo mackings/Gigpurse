@@ -233,7 +233,7 @@
 .dialog [data-slot="dialog-title"] { padding-right: 2.5rem; color: var(--ink); font-family: inherit; font-size: var(--d-heading); font-weight: 600; font-stretch: 75%; line-height: 1.1; overflow-wrap: anywhere; }
 .dialog [data-slot="dialog-description"] { font-size: var(--d-body); }
 .dialog [data-slot="dialog-footer"] { margin: 0; padding: 0; border: 0; background: none; }
-.dialog [data-slot="dialog-footer"] button { flex: 1; }
+.dialog [data-slot="dialog-footer"] button { flex: 1; min-height: 3rem; }
 .dialog [data-slot="label"] { font-size: var(--d-body); }
 .dialog :is([data-slot="input"], [data-slot="textarea"]) { border: 2px solid var(--input); border-radius: 0; background: transparent; font-size: var(--d-body); }
 .dialog [data-slot="input"] { height: 3.125rem; }
@@ -283,7 +283,7 @@
   .status p,
   .photoPicker p { font-size: var(--m-small); }
   /* Below 16px, iPhones zoom the page when a field is tapped. */
-  .page :is([data-slot="input"], [data-slot="textarea"]),
+  :is(.page, .dialog) :is([data-slot="input"], [data-slot="textarea"]),
   .chips input { font-size: var(--m-field); }
   .page [data-slot="input"] { height: 2.875rem; }
   .chips button { font-size: var(--m-body); }

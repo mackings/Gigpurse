@@ -63,7 +63,7 @@ export default function NavBar() {
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
   const isAuthPage = AUTH_ROUTES.includes(pathname);
-  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding", "/messages"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || pathname === "/dashboard/client";
+  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding", "/messages", "/wallet"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || pathname === "/dashboard/client";
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;

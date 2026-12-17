@@ -22,7 +22,7 @@ import { toast } from "sonner";
 // Two-step flow, deliberately not skippable: PayPetal can't reverse a
 // payout sent to the wrong account, so the resolved account holder name
 // must be shown back and explicitly confirmed before it's saved.
-export default function AddPayoutAccountModal({ trigger }) {
+export default function AddPayoutAccountModal({ trigger, contentClassName, role }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [bankCode, setBankCode] = useState("");
@@ -94,15 +94,15 @@ export default function AddPayoutAccountModal({ trigger }) {
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={contentClassName}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Landmark className="w-5 h-5 text-primary" />
             Payout account
           </DialogTitle>
           <DialogDescription>
-            Where you get paid when a client releases escrow. We can&apos;t undo a payout sent to the wrong account, so
-            we&apos;ll confirm the account holder&apos;s name before saving.
+            {role === "client" ? "Where a refund is paid back to." : "Where you get paid when a client releases escrow."}{" "}
+            We can&apos;t undo a payout sent to the wrong account, so we&apos;ll confirm the account holder&apos;s name before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -132,7 +132,7 @@ export default function AddPayoutAccountModal({ trigger }) {
           </form>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-muted/40 p-4 text-center space-y-1.5">
+            <div data-confirm="" className="rounded-xl border border-border bg-muted/40 p-4 text-center space-y-1.5">
               <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
               <p className="text-sm text-muted-foreground">Confirm this is you</p>
               <p className="font-semibold text-foreground text-lg">{resolvedName}</p>

@@ -1,52 +1,48 @@
+import { Fragment } from "react";
 import { ArrowDownLeft, ArrowUpRight, Lock, Unlock, Receipt } from "lucide-react";
 import { formatMoney } from "@/lib/utils";
+import styles from "@/app/wallet/wallet.module.css";
 
 const typeMeta = {
-  deposit: { label: "Deposit", icon: ArrowDownLeft, sign: "+", color: "bg-emerald-500" },
-  withdrawal: { label: "Withdrawal", icon: ArrowUpRight, sign: "-", color: "bg-rose-500" },
-  escrow_hold: { label: "Escrow funded", icon: Lock, sign: "-", color: "bg-violet-500" },
-  escrow_release: { label: "Escrow released", icon: Unlock, sign: "-", color: "bg-violet-500" },
-  payment_received: { label: "Payment received", icon: ArrowDownLeft, sign: "+", color: "bg-emerald-500" },
-  refund: { label: "Refund received", icon: ArrowDownLeft, sign: "+", color: "bg-emerald-500" },
+  deposit: { label: "Deposit", icon: ArrowDownLeft, sign: "+" },
+  withdrawal: { label: "Withdrawal", icon: ArrowUpRight, sign: "-" },
+  escrow_hold: { label: "Escrow funded", icon: Lock, sign: "-" },
+  escrow_release: { label: "Escrow released", icon: Unlock, sign: "-" },
+  payment_received: { label: "Payment received", icon: ArrowDownLeft, sign: "+" },
+  refund: { label: "Refund received", icon: ArrowDownLeft, sign: "+" },
 };
 
+const monthOf = (tx) => new Date(tx.created_at).toLocaleDateString([], { month: "long", year: "numeric" });
+
 export default function TransactionList({ transactions }) {
-  if (!transactions.length) {
-    return (
-      <div className="text-center py-12 text-muted-foreground">
-        <Receipt className="w-8 h-8 mx-auto mb-2" />
-        <p className="text-sm">No transactions yet.</p>
-      </div>
-    );
-  }
+  if (!transactions.length) return <p className={styles.quiet}>No transactions yet.</p>;
 
   return (
-    <div className="space-y-2">
-      {transactions.map((tx) => {
-        const meta = typeMeta[tx.type] || { label: tx.type, icon: Receipt, sign: "", color: "bg-muted-foreground" };
+    <div>
+      {transactions.map((tx, i) => {
+        const meta = typeMeta[tx.type] || { label: tx.type, icon: Receipt, sign: "" };
         const Icon = meta.icon;
+        const month = monthOf(tx);
         return (
-          <div
-            key={tx.id}
-            className="group flex items-center justify-between gap-3 p-3 rounded-xl bg-muted/40 transition-all duration-200 hover:bg-muted hover:shadow-sm"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 shadow-sm ${meta.color}`}>
-                <Icon className="w-4 h-4 text-white" />
+          <Fragment key={tx.id}>
+            {(i === 0 || month !== monthOf(transactions[i - 1])) && <h3 className={styles.month}>{month}</h3>}
+            <div className={styles.row}>
+              <span className={styles.icon}>
+                <Icon aria-hidden="true" />
+              </span>
+              <div>
+                <p className={styles.name}>{meta.label}</p>
+                <p className={styles.about}>{tx.description}</p>
               </div>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground truncate">{meta.label}</p>
-                <p className="text-xs text-muted-foreground truncate">{tx.description}</p>
+              <div className={styles.money}>
+                <p className={styles.amount} data-in={meta.sign === "+" ? "" : undefined}>
+                  {meta.sign}
+                  {formatMoney(tx.amount)}
+                </p>
+                <p className={styles.about}>{new Date(tx.created_at).toLocaleDateString()}</p>
               </div>
             </div>
-            <div className="text-right shrink-0">
-              <p className={`text-sm font-semibold tabular-nums ${meta.sign === "+" ? "text-emerald-600 dark:text-emerald-400" : "text-foreground"}`}>
-                {meta.sign}
-                {formatMoney(tx.amount)}
-              </p>
-              <p className="text-xs text-muted-foreground">{new Date(tx.created_at).toLocaleDateString()}</p>
-            </div>
-          </div>
+          </Fragment>
         );
       })}
     </div>

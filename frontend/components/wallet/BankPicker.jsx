@@ -22,7 +22,7 @@ export default function BankPicker({ id, banks, loading, value, onChange }) {
 
   if (selected && !browsing) {
     return (
-      <div className="mt-1.5 flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+      <div data-picker="" className="mt-1.5 flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
         <span className="flex items-center gap-2 min-w-0 text-sm text-foreground">
           <Landmark className="w-4 h-4 text-primary shrink-0" />
           <span className="truncate">{selected.name}</span>
@@ -42,7 +42,7 @@ export default function BankPicker({ id, banks, loading, value, onChange }) {
   }
 
   return (
-    <div className="mt-1.5 rounded-lg border border-border">
+    <div data-picker="" className="mt-1.5 rounded-lg border border-border">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input

@@ -17,7 +17,8 @@ export function useWallet() {
   return {
     wallet: walletQuery.data,
     transactions: transactionsQuery.data || [],
-    isLoading: walletQuery.isLoading,
+    walletQuery,
+    transactionsQuery,
   };
 }
 
@@ -42,7 +43,7 @@ export function useEscrowHoldings() {
 
   return {
     holdings: query.data || [],
-    isLoading: query.isLoading,
+    query,
     requestRefund,
   };
 }

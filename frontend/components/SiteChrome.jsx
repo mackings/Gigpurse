@@ -11,7 +11,7 @@ import { AUTH_ROUTES } from "@/components/auth/auth-routes";
 
 const NO_CHROME_ROUTES = ["/role-selection"];
 const PUBLIC_ROUTES_WITH_FOOTER = ["/", "/browse", "/pricing"];
-const REDESIGNED_ROUTES = ["/", "/browse", "/pricing", "/onboarding", "/messages", ...AUTH_ROUTES];
+const REDESIGNED_ROUTES = ["/", "/browse", "/pricing", "/onboarding", "/messages", "/wallet", ...AUTH_ROUTES];
 
 // window.history.length is useless for "is there somewhere to go back to" —
 // Chromium seeds an about:blank entry in every fresh tab, so it reads >1
