@@ -229,6 +229,35 @@
   .money { grid-template-columns: minmax(0, 1fr); }
   .steps { grid-template-columns: minmax(0, 1fr); }
 }
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .page { font-size: var(--m-body); }
+  .hero h1,
+  .rate,
+  .closing > h2 { font-size: var(--m-hero); }
+  .page h2,
+  .sides h2 { font-size: var(--m-title); line-height: 1; }
+  .page .closing > h2 { font-size: var(--m-hero); }
+  .hero > p,
+  .sides h2 + p,
+  .fee,
+  .points,
+  .intro,
+  .noFees li,
+  .page .trigger { font-size: var(--m-body); }
+  .tag,
+  .columns { font-size: var(--m-fine); }
+  .page .detail { font-size: var(--m-small); }
+  .points svg { width: 1.125rem; height: 1.125rem; }
+  .button { min-height: 3.25rem; font-size: var(--m-name); }
+  .group > h3 { font-size: var(--m-subtitle); }
+  .figure,
+  .earns .figure { font-size: var(--m-title); }
+  .steps h3 { font-size: var(--m-name); line-height: 1.2; }
+  .chip { width: 2.75rem; height: 2.75rem; margin-bottom: 0.75rem; }
+  .chip svg { width: 1.25rem; height: 1.25rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page *,
   .page *::before { animation: none !important; transition: none !important; }

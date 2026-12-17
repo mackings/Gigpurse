@@ -1,4 +1,4 @@
-/* Talent's profile settings. White and deep teal in light mode with orange as
+/* Account settings, every tab. White and deep teal in light mode with orange as
    the accent; jet black, teal and amber in dark mode. */
 .page,
 .dialog {
@@ -55,15 +55,18 @@
 .page { overflow: clip; min-height: 100svh; background: var(--paper); color: var(--foreground); font-size: 1.0625rem; line-height: 1.45; }
 .page svg { flex: none; }
 
-.blank { display: grid; place-content: center; justify-items: center; gap: 1rem; padding: var(--edge); text-align: center; }
-.blank h1 { color: var(--ink); font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 700; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.02em; }
+.failed { display: grid; justify-items: center; gap: 0.75rem; max-width: 34rem; margin-inline: auto; padding-block: 4rem; text-align: center; }
+.failed h2 { color: var(--ink); font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 600; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.02em; }
+.loading { display: grid; place-items: center; min-height: 22rem; }
 
 /* ---- Header: the tabs stand on its bottom edge and open into the page ---- */
 .hero {
   --cut: 66%;
   position: relative;
   isolation: isolate;
-  padding: 1.25rem var(--edge) 0;
+  /* It runs under the top bar, which is 4rem tall and clear until you scroll. */
+  margin-top: -4rem;
+  padding: 4.5rem var(--edge) 0;
   background: var(--teal);
   color: var(--white);
 }
@@ -77,7 +80,7 @@
 }
 .mark {
   position: absolute;
-  top: 1.25rem;
+  top: 4.5rem;
   right: 9%;
   bottom: 1.25rem;
   width: 23vw; /* always inside its panel */
@@ -107,10 +110,10 @@
   transition: background-color 200ms ease, color 200ms ease;
 }
 .back svg { width: 1.25rem; height: 1.25rem; }
-.intro { max-width: 58vw; margin: 1rem 0 2rem; animation: rise 700ms var(--out) backwards; }
-.intro h1 { color: var(--highlight); font-size: clamp(3rem, 7vw, 7rem); font-weight: 700; font-stretch: 75%; line-height: 0.92; letter-spacing: -0.025em; }
+.intro { max-width: 58vw; margin: 0.5rem 0 1.5rem; animation: rise 700ms var(--out) backwards; }
+.intro h1 { color: var(--highlight); font-size: clamp(3rem, 6vw, 6rem); font-weight: 700; font-stretch: 75%; line-height: 0.92; letter-spacing: -0.025em; }
 .intro p { max-width: 34rem; margin-top: 0.75rem; font-size: 1.1875rem; }
-.tabs { display: flex; margin-inline: calc(var(--edge) * -1); padding-inline: calc(var(--edge) - 1.25rem); overflow-x: auto; scrollbar-width: none; }
+.tabs { position: relative; display: flex; margin-inline: calc(var(--edge) * -1); padding-inline: calc(var(--edge) - 1.25rem); }
 .tabs a { flex: none; padding: 0.8125rem 1.25rem 0.9375rem; font-size: 1.1875rem; font-weight: 500; font-stretch: 85%; white-space: nowrap; transition: background-color 200ms ease; }
 .tabs .current { background: var(--paper); color: var(--ink); }
 .hero a:focus-visible { outline: 3px solid var(--highlight); outline-offset: -3px; }
@@ -129,6 +132,7 @@
 .steps button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 .step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(2rem, 5vw, 5rem); margin-top: 2rem; }
+.step:first-child { margin-top: 0.5rem; }
 .step > *,
 .fields > * { animation: rise 500ms var(--out) backwards; }
 .fields { display: grid; align-content: start; gap: 1.75rem; min-width: 0; }
@@ -214,7 +218,7 @@
 .page .save svg { width: 1.375rem; height: 1.375rem; }
 .page .save:active { background: var(--highlight); color: var(--black); }
 .page .save:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; box-shadow: none; }
-.blank .save { width: 100%; margin-top: 1rem; }
+:is(.failed, .fields) .save.save { width: 100%; margin: 0; }
 
 /* ---- Confirming before the account is disabled ---- */
 .dialog { border: 3px solid var(--ink); border-radius: 0; box-shadow: none; padding: 1.5rem; font-size: 1rem; }
@@ -222,6 +226,21 @@
 .dialog [data-slot="alert-dialog-description"] { font-size: 1rem; }
 .dialog [data-slot="alert-dialog-footer"] { margin: 0.5rem 0 0; padding: 0; border: 0; background: none; }
 .dialog button { height: 3rem; border: 2px solid var(--ink); border-radius: 0; font-size: 1.0625rem; cursor: pointer; }
+
+/* ---- Other popups: editing an application, viewing a portfolio piece ---- */
+.dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.dialog [data-slot="dialog-title"] { padding-right: 2.5rem; color: var(--ink); font-family: inherit; font-size: 1.875rem; font-weight: 600; font-stretch: 75%; line-height: 1.1; overflow-wrap: anywhere; }
+.dialog [data-slot="dialog-description"] { font-size: 1rem; }
+.dialog [data-slot="dialog-footer"] { margin: 0; padding: 0; border: 0; background: none; }
+.dialog [data-slot="dialog-footer"] button { flex: 1; }
+.dialog [data-slot="label"] { font-size: 1rem; }
+.dialog :is([data-slot="input"], [data-slot="textarea"]) { border: 2px solid var(--input); border-radius: 0; background: transparent; font-size: 1.0625rem; }
+.dialog [data-slot="input"] { height: 3.125rem; }
+.dialog [data-slot="textarea"] { min-height: 9rem; }
+/* Solid, so it stays visible over a photo. */
+.dialog button[data-slot="dialog-close"] { width: 2.5rem; height: 2.5rem; background: var(--paper); color: var(--ink); }
+.dialog [data-slot="badge"] { height: auto; padding: 0.125rem 0.5rem 0.25rem; border-radius: 0; font-size: 0.875rem; }
+.dialog.lightbox { padding: 0; }
 
 @media (hover: hover) and (pointer: fine) {
   .back:hover { background: var(--highlight); color: var(--black); }
@@ -231,6 +250,7 @@
   .chips button:not([aria-pressed="true"], [aria-label^="Remove"]):hover,
   .options label:not(:has([data-state="checked"])):hover { background: var(--accent); color: var(--foreground); }
   .photoPicker button:hover { background: var(--ink); color: var(--ink-text); }
+  .dialog button:hover { background: var(--ink); color: var(--ink-text); }
   .page .save:hover { background: var(--highlight); color: var(--black); }
 }
 
@@ -245,17 +265,35 @@
   .page .save { width: 100%; }
 }
 @media (max-width: 40rem) {
-  .hero { --cut: 79%; padding-top: 0.75rem; }
+  /* Page text is sized to sit with the section names in the bar: condensed type
+     is the same size, regular type a step down because it runs wider. */
+  .page { font-size: var(--m-body); }
+  .heading h2,
+  .failed h2 { font-size: var(--m-title); line-height: 1; }
+  .heading p { margin-top: 0.375rem; font-size: var(--m-body); }
+  .status h2 { font-size: var(--m-subtitle); }
+  .page [data-slot="label"],
+  .status p,
+  .photoPicker p { font-size: var(--m-small); }
+  /* Below 16px, iPhones zoom the page when a field is tapped. */
+  .page :is([data-slot="input"], [data-slot="textarea"]),
+  .chips input { font-size: var(--m-field); }
+  .page [data-slot="input"] { height: 2.875rem; }
+  .chips button { font-size: var(--m-body); }
+  .page .save { min-height: 3.25rem; font-size: var(--m-name); }
+  .hero { --cut: 79%; }
   .intro { max-width: none; margin: 0.5rem 0 1.5rem; }
-  .intro h1 { font-size: min(12.5vw, 4.5rem); }
-  .intro p { max-width: 70vw; font-size: 1.0625rem; }
+  .intro h1 { font-size: var(--m-hero); }
+  .intro p { max-width: 70vw; font-size: var(--m-body); }
   .mark { right: 3.5vw; top: auto; bottom: 4.5rem; width: 14vw; height: 15vw; }
   .performers { display: none; }
-  .tabs { padding-inline: calc(var(--edge) - 1rem); }
-  .tabs a { padding-inline: 1rem; font-size: 1.0625rem; }
+  /* Every section at once: equal cells. */
+  .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-inline: 0; background: var(--panel); }
+  .tabs a { display: grid; place-items: center; min-height: 3.25rem; padding: 0.5rem 0.125rem 0.625rem; font-size: var(--m-name); font-stretch: 75%; line-height: 1.1; }
+  .tabs a:active { background: var(--highlight); color: var(--black); }
   .body { padding-top: 1.5rem; }
   .steps { gap: 0.375rem; }
-  .steps button { font-size: 0.875rem; }
+  .steps button { font-size: var(--m-small); }
   .steps span > span:last-child { display: block; }
   .options,
   .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }

@@ -101,6 +101,18 @@
   --chart-4: #10b981;
   --chart-5: #8b5cf6;
   --radius: 0.75rem;
+  /* Text sizes on phones (40rem and narrower), shared by every redesigned page.
+     Condensed type uses hero/title/subtitle/name; regular type runs wider, so
+     it uses body/small/fine. Form fields stay at 16px: below that, iPhones
+     zoom the whole page when one is tapped. */
+  --m-hero: min(12.5vw, 4.5rem);
+  --m-title: 1.75rem;
+  --m-subtitle: 1.375rem;
+  --m-name: min(1.125rem, 4.7vw);
+  --m-body: 0.9375rem;
+  --m-small: 0.875rem;
+  --m-fine: 0.8125rem;
+  --m-field: 1rem;
   --sidebar: oklch(0.99 0 0);
   --sidebar-foreground: #1a1a1a;
   --sidebar-primary: #ec5e10;

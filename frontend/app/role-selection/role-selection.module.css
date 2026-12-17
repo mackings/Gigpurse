@@ -29,14 +29,14 @@
 
   /* Where the two straight dividing lines stand. Every layer and every click
      area is built from these two numbers, and the text stays centred between
-     them. They are container units so the text can follow with a transform. */
-  --a: 33.333cqw;
-  --b: 66.667cqw;
+     them. Plain percentages, not container units, which are the suspected cause of
+     Organization covering the whole page on a phone until the first tap. */
+  --a: 33.333%;
+  --b: 66.667%;
   --hire-shape: polygon(0 0, var(--a) 0, var(--a) 100%, 0 100%);
   --play-shape: polygon(var(--a) 0, var(--b) 0, var(--b) 100%, var(--a) 100%);
   --organization-shape: polygon(var(--b) 0, 100% 0, 100% 100%, var(--b) 100%);
 
-  container-type: size;
   position: relative;
   isolation: isolate;
   height: 100svh;
@@ -177,23 +177,23 @@
 /* The name and its description, centred in the section. */
 .text {
   --x: calc(var(--a) / 2);
-  --y: 50cqh;
+  --y: 50%;
   /* Half a typical block, not half its own, so all three names line up. */
   --half: calc(var(--word) * 0.53 + 2rem);
   position: absolute;
-  top: 0;
-  left: 0;
+  top: var(--y);
+  left: var(--x);
   display: grid;
   justify-items: center;
   gap: calc(var(--word) * 0.26);
   width: max-content;
   text-align: center;
-  translate: calc(var(--x) - 50%) calc(var(--y) - var(--half));
-  transition: translate 650ms var(--in-out);
+  translate: -50% calc(var(--half) * -1);
+  transition: left 650ms var(--in-out), top 650ms var(--in-out);
   pointer-events: none;
 }
 .play .text { --x: calc((var(--a) + var(--b)) / 2); }
-.organization .text { --x: calc((var(--b) + 100cqw) / 2); }
+.organization .text { --x: calc((var(--b) + 100%) / 2); }
 .word {
   position: relative;
   font-size: var(--word);
@@ -205,7 +205,7 @@
 .wordText { display: block; animation: rise 700ms var(--out) 120ms backwards; }
 .play .wordText { animation-delay: 190ms; }
 .organization .wordText { animation-delay: 240ms; }
-.description { max-width: min(17rem, 25cqw); text-wrap: balance; }
+.description { max-width: min(17rem, 25vw); text-wrap: balance; }
 .play .description { color: var(--white); }
 .slash {
   position: absolute;
@@ -248,17 +248,17 @@
 .go button:focus-visible { outline: 3px solid var(--amber); outline-offset: 5px; }
 
 /* ---- Picked: the lines move to give that panel the room ---- */
-.stage[data-role="client"] { --a: 40cqw; --b: 70cqw; }
+.stage[data-role="client"] { --a: 40%; --b: 70%; }
 .stage[data-role="client"] .crowd { transform: none; animation: jump 340ms ease-in-out 250ms 3; }
 .stage[data-role="musician"] .performers { transform: none; animation: jump 420ms ease-in-out 250ms 3; }
-.stage[data-role="musician"] { --a: 30cqw; --b: 70cqw; }
-.stage[data-role="organization"] { --a: 30cqw; --b: 60cqw; }
+.stage[data-role="musician"] { --a: 30%; --b: 70%; }
+.stage[data-role="organization"] { --a: 30%; --b: 60%; }
 .stage[data-role="organization"] .choir { transform: none; animation: sway 520ms ease-in-out 250ms 3; }
 
 @media (hover: hover) and (pointer: fine) {
-  .stage:not([data-role]):has(.hire input:hover) { --a: 35.5cqw; --b: 68cqw; }
-  .stage:not([data-role]):has(.play input:hover) { --a: 32cqw; --b: 68cqw; }
-  .stage:not([data-role]):has(.organization input:hover) { --a: 32cqw; --b: 64.5cqw; }
+  .stage:not([data-role]):has(.hire input:hover) { --a: 35.5%; --b: 68%; }
+  .stage:not([data-role]):has(.play input:hover) { --a: 32%; --b: 68%; }
+  .stage:not([data-role]):has(.organization input:hover) { --a: 32%; --b: 64.5%; }
   .go button:not(:disabled):hover { background: var(--button-fill); border-color: var(--button-fill); color: var(--black); }
 }
 
@@ -278,10 +278,10 @@
        last one's, so the three share what is left between them equally. */
     --head: 6.5rem;
     --foot: 5rem;
-    --third: calc((100cqh - var(--head) - var(--foot)) / 3);
+    --third: calc((100% - var(--head) - var(--foot)) / 3);
     --rest-a: calc(var(--head) + var(--third));
     --rest-b: calc(var(--head) + var(--third) * 2);
-    --move: 1.75cqh;
+    --move: 1.75%;
     --a: var(--rest-a);
     --b: var(--rest-b);
     --hire-shape: polygon(0 0, 100% 0, 100% var(--a), 0 var(--a));
@@ -295,8 +295,8 @@
   .organizationLayer { animation-name: cut-organization-stacked; }
   /* Each picture stands on its own panel's lower line, faint enough to read over. */
   .art { width: 100%; opacity: 0.3; }
-  .crowd { bottom: calc(100% - var(--rest-a) - 3.5cqh); height: 26%; }
-  .performers { left: 0; bottom: calc(100% - var(--rest-b) - 3.5cqh); opacity: 0.6; }
+  .crowd { bottom: calc(100% - var(--rest-a) - 3.5%); height: 26%; }
+  .performers { left: 0; bottom: calc(100% - var(--rest-b) - 3.5%); opacity: 0.6; }
   .choir { height: 24%; }
   :global(.dark) .crowd,
   :global(.dark) .choir { opacity: 0.6; }
@@ -308,11 +308,11 @@
   .question h1 { font-size: clamp(1.25rem, 6.1vw, 2.25rem); max-width: none; }
   .text,
   .play .text,
-  .organization .text { --x: 50cqw; --half: 50%; }
+  .organization .text { --x: 50%; --half: 50%; }
   .hire .text { --y: calc((var(--head) + var(--a)) / 2); }
   .play .text { --y: calc((var(--a) + var(--b)) / 2); }
-  .organization .text { --y: calc((var(--b) + 100cqh - var(--foot)) / 2); }
-  .description { max-width: min(22rem, 100cqw - var(--edge) * 2); font-size: 1rem; line-height: 1.35; }
+  .organization .text { --y: calc((var(--b) + 100% - var(--foot)) / 2); }
+  .description { max-width: min(22rem, 100vw - var(--edge) * 2); font-size: 1rem; line-height: 1.35; }
   .side input:focus-visible ~ .text .word { outline-offset: 0.375rem; }
   .go { left: var(--edge); right: var(--edge); bottom: 1rem; translate: none; }
   .go button { width: 100%; min-height: 3.5rem; background: var(--organization-bg); }
@@ -322,11 +322,18 @@
 
 /* Taller screens have slack around the text, so the lines can move further. */
 @media (max-width: 60rem) and (min-height: 50rem) {
-  .stage { --move: 3cqh; }
+  .stage { --move: 3%; }
 }
 @media (min-width: 37.5rem) and (max-width: 60rem) {
   .stage { --head: 7.5rem; }
   .description { font-size: 1.125rem; }
+}
+
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .stage { --word: min(12.5vw, 4.5rem, 13svh); font-size: var(--m-body); }
+  .description { font-size: var(--m-body); }
+  .go button { min-height: 3.25rem; font-size: var(--m-name); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -524,6 +524,31 @@
   .stats dt { font-size: 0.875rem; }
 }
 
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .page { font-size: var(--m-body); }
+  .headline,
+  .cta .title { font-size: var(--m-hero); }
+  .title { font-size: var(--m-title); line-height: 1; }
+  .tag,
+  .posterCount,
+  .posterDescription { font-size: var(--m-small); }
+  .lede,
+  .howIntro,
+  .categoriesHead p,
+  .allLink,
+  .steps h3 { font-size: var(--m-body); }
+  .split a { min-height: 3.25rem; font-size: var(--m-name); }
+  .stats dd { font-size: var(--m-title); }
+  .stats dt { font-size: var(--m-fine); }
+  .steps ol { gap: 1.5rem; }
+  .steps li { grid-template-columns: 2.75rem 1fr; gap: 1rem; }
+  .stepIcon { height: 2.75rem; }
+  .stepIcon svg { width: 1.25rem; height: 1.25rem; }
+  .steps h4 { font-size: var(--m-name); line-height: 1.2; }
+  .posterText h3 { font-size: var(--m-subtitle); line-height: 1.05; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page *,
   .page *::before { animation: none !important; transition: none !important; }

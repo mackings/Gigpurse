@@ -61,3 +61,8 @@
   :global(html:not(.dark)) .overForm:not(.filled) .outlined { border-color: #104e43; }
   :global(html:not(.dark)) .overForm:not(.filled) .outlined:not(:hover, :active) { background: #104e43; color: #fff; }
 }
+
+/* Phones: the shared sizes in globals.css, for the open menu. */
+@media (max-width: 40rem) {
+  .poster { font-size: var(--m-body); }
+}

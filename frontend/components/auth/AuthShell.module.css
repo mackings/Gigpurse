@@ -171,6 +171,20 @@
   .form [data-slot="card-title"] { font-size: clamp(2.75rem, 12vw, 4rem); }
 }
 
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .form [data-slot="card"] { gap: 1.5rem; font-size: var(--m-body); }
+  .form [data-slot="card-title"] { font-size: var(--m-hero); }
+  .form :is([data-slot="card-description"], p) { font-size: var(--m-body); }
+  .form :is([data-slot="label"], a) { font-size: var(--m-small); }
+  .form p a { font-size: inherit; }
+  .form :is([data-slot="input"], [data-slot="textarea"]) { font-size: var(--m-field); }
+  .form [data-slot="input"],
+  .form :has(> [data-slot="input"]) > button { height: 2.875rem; }
+  .form form button:is([type="submit"], [data-variant="ghost"]) { min-height: 3.25rem; font-size: var(--m-name); }
+  .form form button[data-variant="ghost"] { min-height: 2.875rem; font-size: var(--m-body); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shell *,
   .shell { animation: none !important; transition: none !important; }

@@ -1,0 +1,161 @@
+/* Portfolio, My Jobs, Contracts and Bookings. Colours and type come from the
+   account shell these pages sit in (components/account/account.module.css). */
+.side { display: grid; align-content: start; gap: 1.25rem; }
+.actions { display: grid; gap: 0.75rem; max-width: 20rem; }
+
+/* ---- Choices: the status filters, and upload or link ---- */
+.filters { display: block; }
+.filters [data-slot="tabs-list"] { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0.5rem; width: auto; height: auto; padding: 0; border-radius: 0; background: none; }
+.filters [data-slot="tabs-trigger"] { flex: none; gap: 0.5rem; height: auto; min-height: 2.625rem; padding: 0.25rem 0.875rem 0.375rem; border: 2px solid var(--ink); border-radius: 0; background: none; color: var(--foreground); font-size: 1.0625rem; box-shadow: none; cursor: pointer; }
+.filters [data-slot="tabs-trigger"]::after { content: none; }
+.filters [data-slot="tabs-trigger"][data-state="active"] { background: var(--ink); color: var(--ink-text); }
+.filters [data-slot="tabs-trigger"]:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: none; }
+.filters [data-slot="tabs-content"] { margin-top: 1rem; }
+
+/* ---- Lists ---- */
+.list { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); align-content: start; gap: 1rem; min-width: 0; }
+.group + .group { margin-top: 2.25rem; }
+.group h3 { margin-bottom: 1rem; color: var(--ink); font-size: 1.875rem; font-weight: 600; font-stretch: 75%; line-height: 1.1; }
+.loading { display: grid; place-items: center; min-height: 18rem; }
+.empty { padding: 3.5rem 1.5rem; border: 2px dashed var(--ink); text-align: center; text-wrap: balance; }
+
+.card { position: relative; display: flex; flex-direction: column; gap: 0.875rem; min-width: 0; padding: 1.25rem; border: 2px solid var(--ink); transition: background-color 200ms ease; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.top > div { min-width: 0; }
+.card h3,
+.card h4 { font-size: 1.5rem; font-weight: 600; font-stretch: 75%; line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.price { flex: none; color: var(--ink); font-size: 1.5rem; font-weight: 600; font-stretch: 75%; line-height: 1.1; text-align: right; white-space: nowrap; }
+.price small { display: block; color: var(--muted-foreground); font-size: 0.9375rem; font-weight: 400; font-stretch: 100%; line-height: 1.3; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: var(--muted-foreground); font-size: 0.9375rem; }
+.meta span { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
+.meta svg { width: 1rem; height: 1rem; color: var(--ink); }
+.about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 1rem; overflow-wrap: anywhere; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: auto; padding-top: 0.25rem; font-size: 0.9375rem; }
+.foot > p { color: var(--muted-foreground); }
+.note { flex: 1 1 16rem; font-size: 1rem; }
+.more { display: inline-flex; align-items: center; gap: 0.375rem; color: var(--ink); font-weight: 500; }
+.more svg { width: 1.125rem; height: 1.125rem; transition: translate 200ms var(--out); }
+
+/* The whole card opens the link in its title; other controls stay on top. */
+.cover::after { content: ""; position: absolute; inset: 0; }
+.cover:focus-visible { outline: none; }
+.cover:focus-visible::after { outline: 3px solid var(--ink); outline-offset: 3px; }
+.above { position: relative; z-index: 1; }
+
+/* Status pills keep the site's original look and colours (globals.css), only
+   with square corners, so the account shell's tokens are undone here. */
+.tags {
+  --primary: #ec5e10;
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --border: oklch(0.91 0 0);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+:global(.dark) .tags {
+  --primary: oklch(0.7 0.19 45);
+  --muted: oklch(0.26 0.01 175);
+  --muted-foreground: oklch(0.68 0.01 75);
+  --border: oklch(1 0 0 / 10%);
+}
+
+/* Where a gig's money is: the same chunked bar as the profile steps. */
+.track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.375rem; color: var(--muted-foreground); font-size: 0.9375rem; line-height: 1.25; }
+.track li::before { content: ""; display: block; height: 0.5rem; margin-bottom: 0.375rem; background: var(--accent); }
+.track [data-state="done"]::before { background: var(--teal); }
+.track [data-state="done"] { color: var(--foreground); }
+.track [aria-current]::before { background: var(--here); }
+.track [aria-current] { color: var(--foreground); font-weight: 500; }
+.track [data-state="lost"]::before { background: #dc2626; }
+.track svg { display: inline; width: 1rem; height: 1rem; margin-right: 0.25rem; vertical-align: -0.125rem; color: var(--ink); stroke-width: 3; }
+.track [data-state="lost"] svg { color: #dc2626; }
+
+/* ---- Buttons ---- */
+.side .button,
+.card [data-slot="button"],
+.composer [data-slot="button"] { gap: 0.5rem; height: auto; min-height: 2.75rem; padding: 0.25rem 1rem 0.375rem; border: 2px solid var(--ink); border-radius: 0; background: transparent; box-shadow: none; color: var(--foreground); font-size: 1.0625rem; font-weight: 500; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
+.side .button { min-height: 3.25rem; }
+.side .solid { background: var(--teal); color: var(--white); }
+:global(.dark) .side .solid { background: transparent; }
+:is(.side .button, .card [data-slot="button"], .composer [data-slot="button"]) svg { width: 1.125rem; height: 1.125rem; }
+:is(.side .button, .card [data-slot="button"], .composer [data-slot="button"]):active { background: var(--ink); color: var(--ink-text); }
+:is(.side .button, .card [data-slot="button"], .composer [data-slot="button"]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: none; }
+.card .square { width: 2.75rem; padding: 0; }
+.card .square[aria-pressed="true"] { background: var(--ink); color: var(--ink-text); }
+
+/* ---- Portfolio ---- */
+.drop { display: grid; justify-items: center; align-content: center; gap: 0.25rem; min-height: 11rem; padding: 1.5rem; border: 2px dashed var(--ink); text-align: center; cursor: pointer; transition: background-color 180ms ease; }
+.drop svg { color: var(--ink); }
+.drop > svg { width: 2rem; height: 2rem; margin-bottom: 0.25rem; }
+.drop p { font-size: 1.0625rem; font-weight: 500; }
+.drop p + p { color: var(--muted-foreground); font-size: 1rem; font-weight: 400; }
+.drop[data-over] { background: var(--accent); border-style: solid; }
+.drop:focus-within { outline: 3px solid var(--ink); outline-offset: 3px; }
+.linkForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; }
+.composer .linkForm [data-slot="button"] { min-height: 3.125rem; }
+
+.item { display: grid; grid-template-columns: 11rem minmax(0, 1fr); min-width: 0; border: 2px solid var(--ink); }
+.thumb { position: relative; min-height: 10.5rem; overflow: hidden; cursor: pointer; }
+.thumb > :first-child { position: absolute; inset: 0; }
+.thumb > svg { position: absolute; right: 0; bottom: 0; width: 2.25rem; height: 2.25rem; padding: 0.5rem; background: var(--ink); color: var(--ink-text); opacity: 0; transition: opacity 180ms ease; }
+.thumb:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; z-index: 1; }
+.thumb:focus-visible > svg { opacity: 1; }
+.itemBody { composes: card; gap: 0.75rem; padding: 1rem; border: 0; }
+.titleRow { display: flex; gap: 0.5rem; }
+.titleRow [data-slot="input"] { height: 2.75rem; font-weight: 500; }
+.itemBody [data-slot="textarea"] { min-height: 5rem; }
+.describe { width: 100%; overflow: hidden; color: var(--muted-foreground); font-size: 1rem; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.describe:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.tools { display: flex; gap: 0.375rem; }
+.kind { text-transform: capitalize; }
+
+@media (hover: hover) and (pointer: fine) {
+  .filters [data-slot="tabs-trigger"]:not([data-state="active"]):hover { background: var(--accent); color: var(--foreground); }
+  :is(.side .button, .card [data-slot="button"], .composer [data-slot="button"]):not(:disabled):hover { background: var(--ink); color: var(--ink-text); }
+  .side .solid:not(:disabled):hover { background: var(--highlight); color: var(--black); }
+  .card:has(.cover:hover) { background: var(--accent); }
+  .card:has(.cover:hover) .more svg { translate: 0.25rem 0; }
+  .card h3 a:not(.cover):hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.15em; }
+  .drop:hover { background: var(--accent); }
+  .describe:hover { color: var(--foreground); }
+  .thumb:hover > svg { opacity: 1; }
+}
+
+@media (min-width: 60.01rem) {
+  .side { position: sticky; top: 6rem; align-self: start; }
+}
+@media (max-width: 60rem) {
+  .actions { grid-auto-flow: column; max-width: 28rem; }
+}
+@media (max-width: 40rem) {
+  .actions { max-width: none; }
+  .actions .button { padding-inline: 0.5rem; }
+  .card { padding: 1rem; }
+  /* Same sizes as the section names above (--m-* in globals.css). */
+  .filters [data-slot="tabs-trigger"],
+  .side .button,
+  .card [data-slot="button"],
+  .composer [data-slot="button"],
+  .drop p { font-size: var(--m-body); }
+  .side .button { min-height: 2.75rem; }
+  .filters [data-slot="tabs-trigger"] { padding-inline: 0.625rem; }
+  .card [data-slot="button"]:not(.square) { padding-inline: 0.6875rem; }
+  .group h3 { font-size: var(--m-subtitle); }
+  .card h3,
+  .card h4,
+  .price { font-size: var(--m-name); line-height: 1.2; }
+  .about,
+  .note,
+  .describe,
+  .drop p + p { font-size: var(--m-small); }
+  .price small,
+  .meta,
+  .foot,
+  .track { font-size: var(--m-fine); }
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .thumb { min-height: 0; aspect-ratio: 16 / 9; }
+  .linkForm { grid-template-columns: minmax(0, 1fr); }
+}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { LIMITS } from "@/lib/text-limits";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
@@ -62,6 +63,7 @@ export default function SignupForm() {
               <Label htmlFor="name">Full name</Label>
               <Input
                 id="name"
+                maxLength={LIMITS.name}
                 required
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}

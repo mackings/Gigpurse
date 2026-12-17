@@ -29,7 +29,7 @@ export function canChangeApplication(app) {
   return !!app && (app.status === "pending" || app.status === "shortlisted") && (!app.job || app.job.status === "open");
 }
 
-export function ApplicationActions({ application, size = "sm", onChanged }) {
+export function ApplicationActions({ application, size = "sm", onChanged, dialogClassName }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
@@ -96,7 +96,7 @@ export function ApplicationActions({ application, size = "sm", onChanged }) {
       </div>
 
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent>
+        <DialogContent className={dialogClassName}>
           <DialogHeader>
             <DialogTitle>Edit your application</DialogTitle>
             <DialogDescription>
@@ -135,7 +135,7 @@ export function ApplicationActions({ application, size = "sm", onChanged }) {
       </Dialog>
 
       <AlertDialog open={confirmWithdraw} onOpenChange={setConfirmWithdraw}>
-        <AlertDialogContent>
+        <AlertDialogContent className={dialogClassName}>
           <AlertDialogHeader>
             <AlertDialogTitle>Withdraw your application?</AlertDialogTitle>
             <AlertDialogDescription>

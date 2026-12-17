@@ -54,7 +54,7 @@ export default function BrowseTalents() {
               <Search aria-hidden="true" />
               <input
                 aria-label="Search by genre"
-                placeholder="Search by genre — e.g. Afrobeats"
+                placeholder="Search by genre"
                 value={filters.genre}
                 onChange={(e) => setFilters({ ...filters, genre: e.target.value })}
               />

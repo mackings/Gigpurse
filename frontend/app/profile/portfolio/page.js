@@ -10,6 +10,10 @@ import PortfolioItemCard from "@/components/portfolio/PortfolioItemCard";
 import PortfolioLightbox from "@/components/portfolio/PortfolioLightbox";
 import ShareLinkButton from "@/components/ShareLinkButton";
 import { LogoLoader } from "@/components/ui/logo-loader";
+import { ProfileLoadFailed } from "@/components/account/AccountShell";
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import styles from "../tabs.module.css";
 
 export default function TalentPortfolio() {
   const [isLoading, setIsLoading] = useState(true);
@@ -28,6 +32,7 @@ export default function TalentPortfolio() {
           setProfileURL(`${window.location.origin}/talent/${user.id}`);
         }
       })
+      .catch(() => {})
       .finally(() => setIsLoading(false));
   }, []);
 
@@ -74,37 +79,38 @@ export default function TalentPortfolio() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-24">
+      <div className={styles.loading}>
         <LogoLoader />
       </div>
     );
   }
+  if (!profile) return <ProfileLoadFailed />;
 
   const featuredCount = items.filter((i) => i.is_featured).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground tracking-tight">Your Portfolio</h2>
-          <p className="text-muted-foreground text-sm">
+    <div className={account.step}>
+      <div className={styles.side}>
+        <div className={account.heading}>
+          <h2>Your Portfolio</h2>
+          <p>
             Show clients your best work — photos, videos, tracks, anything you&apos;re proud of.
             {featuredCount > 0 && ` ${featuredCount} featured.`}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {profileURL && <ShareLinkButton url={profileURL} label="Share profile" />}
-          <Button onClick={save} disabled={isSaving}>
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save changes"}
+        <div className={styles.actions}>
+          <Button onClick={save} disabled={isSaving} className={`${styles.button} ${styles.solid}`}>
+            {isSaving ? <Loader2 className="animate-spin" aria-label="Saving" /> : "Save changes"}
           </Button>
+          {profileURL && <ShareLinkButton url={profileURL} label="Share profile" className={styles.button} />}
         </div>
       </div>
 
-      <PortfolioComposer onAdd={addItems} nextOrder={items.length} />
+      <div className={styles.list}>
+        <PortfolioComposer onAdd={addItems} nextOrder={items.length} />
 
-      {items.length > 0 ? (
-        <div className="space-y-3">
-          {items.map((item, idx) => (
+        {items.length > 0 ? (
+          items.map((item, idx) => (
             <PortfolioItemCard
               key={idx}
               item={item}
@@ -115,13 +121,18 @@ export default function TalentPortfolio() {
               canMoveUp={idx > 0}
               canMoveDown={idx < items.length - 1}
             />
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground text-center py-12">No portfolio items yet — add your first one above.</p>
-      )}
+          ))
+        ) : (
+          <p className="py-6 text-center">No portfolio items yet — add your first one above.</p>
+        )}
+      </div>
 
-      <PortfolioLightbox item={previewItem} open={!!previewItem} onOpenChange={(o) => !o && setPreviewItem(null)} />
+      <PortfolioLightbox
+        item={previewItem}
+        open={!!previewItem}
+        onOpenChange={(o) => !o && setPreviewItem(null)}
+        contentClassName={`${account.dialog} ${account.lightbox} ${posterFont.className}`}
+      />
     </div>
   );
 }

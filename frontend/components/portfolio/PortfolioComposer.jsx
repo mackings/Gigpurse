@@ -1,7 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Card } from "@/components/ui/card";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -9,6 +8,8 @@ import { UploadCloud, Link2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiGet, apiUpload } from "@/lib/api";
 import { LogoLoader } from "@/components/ui/logo-loader";
+import account from "@/components/account/account.module.css";
+import styles from "@/app/profile/tabs.module.css";
 
 // Two ways in: drop/browse for files (uploaded straight away, one item per
 // file) or paste a link (previewed via the backend's oEmbed/Open Graph
@@ -19,7 +20,6 @@ export default function PortfolioComposer({ onAdd, nextOrder }) {
   const [isUploading, setIsUploading] = useState(false);
   const [linkURL, setLinkURL] = useState("");
   const [isPreviewing, setIsPreviewing] = useState(false);
-  const fileInputRef = useRef(null);
 
   async function handleFiles(fileList) {
     const files = Array.from(fileList || []).slice(0, 10);
@@ -75,76 +75,73 @@ export default function PortfolioComposer({ onAdd, nextOrder }) {
   }
 
   return (
-    <Card>
-      <div className="px-(--card-spacing)">
-        <Tabs defaultValue="upload">
-          <TabsList className="mb-4">
-            <TabsTrigger value="upload" className="gap-1.5">
-              <UploadCloud className="w-3.5 h-3.5" />
-              Upload file
-            </TabsTrigger>
-            <TabsTrigger value="link" className="gap-1.5">
-              <Link2 className="w-3.5 h-3.5" />
-              Paste a link
-            </TabsTrigger>
-          </TabsList>
+    <Tabs defaultValue="upload" className={`${styles.filters} ${styles.composer}`}>
+      <TabsList>
+        <TabsTrigger value="upload">
+          <UploadCloud aria-hidden="true" />
+          Upload file
+        </TabsTrigger>
+        <TabsTrigger value="link">
+          <Link2 aria-hidden="true" />
+          Paste a link
+        </TabsTrigger>
+      </TabsList>
 
-          <TabsContent value="upload">
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                handleFiles(e.dataTransfer.files);
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`rounded-xl border-2 border-dashed p-8 text-center cursor-pointer transition-colors ${
-                isDragging ? "border-primary bg-accent" : "border-border hover:border-primary/40 hover:bg-muted/40"
-              }`}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/*,audio/*,video/*"
-                onChange={(e) => handleFiles(e.target.files)}
-                className="hidden"
-              />
-              {isUploading ? (
-                <LogoLoader size="sm" className="mx-auto" />
-              ) : (
-                <>
-                  <UploadCloud className="w-6 h-6 mx-auto text-muted-foreground" />
-                  <p className="text-sm font-medium text-foreground mt-2">Drop photos, videos, or audio here</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">or click to browse — up to 10 files, 25MB each</p>
-                </>
-              )}
-            </div>
-          </TabsContent>
+      <TabsContent value="upload">
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            handleFiles(e.dataTransfer.files);
+          }}
+          data-over={isDragging || undefined}
+          className={styles.drop}
+        >
+          <input
+            type="file"
+            multiple
+            accept="image/*,audio/*,video/*"
+            onChange={(e) => {
+              handleFiles(e.target.files);
+              // So the same file can be picked again after removing it
+              e.target.value = "";
+            }}
+            className="sr-only"
+          />
+          {isUploading ? (
+            <LogoLoader size="sm" label="Uploading" />
+          ) : (
+            <>
+              <UploadCloud aria-hidden="true" />
+              <p>Drop photos, videos, or audio here</p>
+              <p>or click to browse — up to 10 files, 25MB each</p>
+            </>
+          )}
+        </label>
+      </TabsContent>
 
-          <TabsContent value="link">
-            <form onSubmit={handleAddLink} className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Paste a YouTube, Vimeo, SoundCloud, Spotify link — or any project URL"
-                  value={linkURL}
-                  onChange={(e) => setLinkURL(e.target.value)}
-                  className="pl-9"
-                  autoFocus
-                />
-              </div>
-              <Button type="submit" disabled={isPreviewing || !linkURL.trim()} className="shrink-0 gap-1.5">
-                {isPreviewing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Add link"}
-              </Button>
-            </form>
-          </TabsContent>
-        </Tabs>
-      </div>
-    </Card>
+      <TabsContent value="link">
+        <form onSubmit={handleAddLink} className={styles.linkForm}>
+          <div className={account.withIcon}>
+            <Link2 aria-hidden="true" />
+            <Input
+              aria-label="Link to your work"
+              placeholder="Paste a YouTube, Vimeo, SoundCloud, Spotify link — or any project URL"
+              value={linkURL}
+              onChange={(e) => setLinkURL(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <Button type="submit" disabled={isPreviewing || !linkURL.trim()}>
+            {isPreviewing ? <Loader2 className="animate-spin" aria-label="Adding" /> : "Add link"}
+          </Button>
+        </form>
+      </TabsContent>
+    </Tabs>
   );
 }

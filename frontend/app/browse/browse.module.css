@@ -237,7 +237,23 @@
   .filtersButton { min-height: 3.375rem; padding-inline: 0.875rem; gap: 0.5rem; font-size: 1.125rem; }
   .results { padding-inline: 0.75rem; }
   .empty { margin-inline: calc(var(--edge) - 0.75rem); }
-  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; }
+}
+
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .page,
+  .popover { font-size: var(--m-body); }
+  .copy h1 { font-size: var(--m-hero); }
+  .copy > p { font-size: var(--m-body); }
+  .filtersButton,
+  .show { font-size: var(--m-name); }
+  .show { min-height: 3rem; }
+  .count { min-width: 1.375rem; height: 1.375rem; font-size: var(--m-small); }
+  .popoverHead p { font-size: var(--m-subtitle); }
+  .popover label { font-size: var(--m-small); }
+  .options [data-slot="select-item"] { font-size: var(--m-body); }
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 0.625rem; }
+  .empty { max-width: 20ch; font-size: var(--m-title); line-height: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
