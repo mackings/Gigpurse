@@ -111,7 +111,7 @@ export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen =
               </div>
             ))}
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={addRow} className="gap-2">
+          <Button type="button" variant="outline" size="sm" repeatable onClick={addRow} className="gap-2">
             <Plus className="w-3.5 h-3.5" />
             Add another milestone
           </Button>

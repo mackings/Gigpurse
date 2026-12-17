@@ -1,0 +1,32 @@
+/* Disputes. Colours, type and the header come from
+   components/account/account.module.css; the filters from
+   app/profile/tabs.module.css; cards from components/chat/chat.module.css. */
+
+.hero.hero { min-height: 0; padding-top: calc(var(--bar, 4rem) + 0.75rem); padding-bottom: 1.5rem; }
+.intro.intro { margin: 0; }
+.intro.intro p { max-width: min(34rem, 50vw); margin-top: 0.375rem; font-size: var(--d-body); }
+.mark.mark { bottom: 0.75rem; }
+
+.body { --rule: rgb(16 78 67 / 0.22); padding: 2rem var(--edge) 5rem; }
+:global(.dark) .body { --rule: rgb(255 255 255 / 0.16); }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; margin-bottom: 1.5rem; }
+.inline { color: var(--ink); font-weight: 600; text-decoration: underline 2px; text-underline-offset: 0.2em; }
+.inline:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr)); gap: 1rem; }
+.card.card { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem; }
+.name { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; }
+.name > div:first-child { min-width: 0; }
+.name h2 { font-size: var(--d-subtitle); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.card .soft { color: var(--muted-foreground); }
+.card .text { font-size: var(--d-body); white-space: pre-line; }
+.decision { padding-top: 0.875rem; border-top: 2px solid var(--rule); }
+.decision h3 { color: var(--ink); font-size: var(--d-body); font-weight: 600; }
+.card .actions { margin-top: auto; }
+
+@media (max-width: 40rem) {
+  .body { padding: 1.25rem 1rem 4rem; }
+  .intro.intro p { max-width: 64vw; }
+  .card.card { padding: 1rem; }
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { usePressLock } from "@/hooks/use-press-lock";
 import { useUserInfo } from "@/hooks/use-user-info";
 import { useDisputeChat } from "@/hooks/use-dispute-chat";
 import { formatMessageTime } from "@/lib/format-time";
@@ -112,6 +113,7 @@ function Message({ msg, isMine, senderLabel, senderRole, isMentioned }) {
 }
 
 export default function DisputeChatRoom({ disputeId, onBack }) {
+  const lock = usePressLock();
   const { user } = useCurrentUser();
   const { dispute, isLoadingDispute, messages, sendMessage, join, resolve } = useDisputeChat(disputeId);
   const clientInfo = useUserInfo(dispute?.client_id);
@@ -235,7 +237,7 @@ export default function DisputeChatRoom({ disputeId, onBack }) {
         {isModerator && dispute.status === "open" && (
           <>
             {!dispute.moderator_id && (
-              <button type="button" className={styles.headButton} data-tone="action" onClick={handleJoin} disabled={isJoining}>
+              <button type="button" className={styles.headButton} data-tone="action" onClick={lock(handleJoin)} disabled={isJoining}>
                 {isJoining && <Loader2 className="animate-spin" />}
                 Join as moderator
               </button>

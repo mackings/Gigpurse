@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { usePressLock } from "@/hooks/use-press-lock";
 import { useMilestones } from "@/hooks/use-milestones";
 import { useUserInfo } from "@/hooks/use-user-info";
 import JobLoadError from "@/components/jobs/JobLoadError";
@@ -61,6 +62,7 @@ function Page({ title, subtitle, back, children }) {
 }
 
 export default function ContractDetailPage() {
+  const lock = usePressLock();
   const { id } = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -210,7 +212,7 @@ export default function ContractDetailPage() {
               Message
             </Link>
             {role === "client" && isActive && !unpaidHire && (
-              <button type="button" disabled={isCompleting || !!heldMilestone || milestonesQuery.data === undefined} onClick={handleComplete}>
+              <button type="button" disabled={isCompleting || !!heldMilestone || milestonesQuery.data === undefined} onClick={lock(handleComplete)}>
                 {isCompleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
                 Mark complete
               </button>
@@ -301,7 +303,7 @@ export default function ContractDetailPage() {
                 </p>
               </div>
               {role === "client" && (
-                <button type="button" className={styles.button} onClick={handlePayHire} disabled={isPaying}>
+                <button type="button" className={styles.button} onClick={lock(handlePayHire)} disabled={isPaying}>
                   {isPaying && <Loader2 className="animate-spin" aria-hidden="true" />}
                   Pay now
                 </button>

@@ -57,10 +57,10 @@ export default function PortfolioItemCard({ item, onChange, onRemove, onMove, on
         <div className={styles.foot}>
           <p className={styles.kind}>{item.media_type}</p>
           <div className={styles.tools}>
-            <Button type="button" variant="outline" className={styles.square} disabled={!canMoveUp} onClick={onMove(-1)} aria-label="Move up">
+            <Button type="button" variant="outline" className={styles.square} repeatable disabled={!canMoveUp} onClick={onMove(-1)} aria-label="Move up">
               <ArrowUp />
             </Button>
-            <Button type="button" variant="outline" className={styles.square} disabled={!canMoveDown} onClick={onMove(1)} aria-label="Move down">
+            <Button type="button" variant="outline" className={styles.square} repeatable disabled={!canMoveDown} onClick={onMove(1)} aria-label="Move down">
               <ArrowDown />
             </Button>
             <Button type="button" variant="outline" className={styles.square} onClick={onRemove} aria-label="Remove">

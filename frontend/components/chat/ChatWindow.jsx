@@ -221,6 +221,10 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
   }
 
   let lastDay = null;
+  // Every offer and counter-offer posts its own message about the same
+  // milestone. Only the newest one draws the live card; the earlier ones stay
+  // as a line of history, so one milestone never shows as several cards.
+  const cardMessage = new Map((messages || []).filter((m) => m.milestone_id).map((m) => [m.milestone_id, m]));
 
   return (
     <div className={styles.chat}>
@@ -267,7 +271,7 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
                 <div key={msg.id || idx}>
                   {showDivider && <DayDivider timestamp={msg.timestamp} />}
                   {msg.is_system ? (
-                    msg.milestone_id && contractIds?.includes(msg.contract_id) && milestones.some((m) => m.id === msg.milestone_id) ? (
+                    cardMessage.get(msg.milestone_id) === msg && contractIds?.includes(msg.contract_id) && milestones.some((m) => m.id === msg.milestone_id) ? (
                       <div className={`${styles.cards} ${styles.inline}`} data-offer={offers.some((m) => m.id === msg.milestone_id) ? msg.milestone_id : undefined}>
                         <MilestoneList
                           dialogClassName={popupClassName}

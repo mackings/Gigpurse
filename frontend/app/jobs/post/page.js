@@ -9,6 +9,7 @@ import CurrencyInput from "@/components/ui/currency-input";
 import AddPayoutAccountModal from "@/components/wallet/AddPayoutAccountModal";
 import StepTrack from "@/components/payments/StepTrack";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { usePressLock } from "@/hooks/use-press-lock";
 import { formatMoney, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
 import { posterFont } from "@/lib/poster-font";
 import { Loader2, X } from "lucide-react";
@@ -64,6 +65,7 @@ function Choice({ name, legend, options, value, onChange }) {
 }
 
 export default function PostJob() {
+  const lock = usePressLock();
   const router = useRouter();
   const pathname = usePathname();
   const { user, signedOut, refetch: refetchUser } = useCurrentUser();
@@ -257,7 +259,7 @@ export default function PostJob() {
           <Choice name="project_type" legend="Project type" options={JOB_PROJECT_TYPE_LABELS} value={form.project_type} onChange={set("project_type")} />
         </Part>
 
-        <button type="submit" disabled={isSubmitting} className={`${account.save} ${styles.submit}`}>
+        <button type="submit" onClick={lock()} disabled={isSubmitting} className={`${account.save} ${styles.submit}`}>
           {isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
           Post gig
         </button>

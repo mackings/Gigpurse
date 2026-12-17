@@ -5,6 +5,7 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { usePressLock } from "@/hooks/use-press-lock"
 
 function AlertDialog({
   ...props
@@ -138,11 +139,13 @@ function AlertDialogAction({
   className,
   variant = "default",
   size = "default",
+  onClick,
   ...props
 }) {
+  const lock = usePressLock()
   return (
     <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Action data-slot="alert-dialog-action" className={cn(className)} {...props} />
+      <AlertDialogPrimitive.Action data-slot="alert-dialog-action" className={cn(className)} {...props} onClick={lock(onClick)} />
     </Button>
   );
 }

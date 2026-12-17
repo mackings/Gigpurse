@@ -74,6 +74,7 @@ export default function StagesEditor({ total, value, onChange }) {
           size="sm"
           variant="outline"
           disabled={value.length >= MAX_STAGES}
+          repeatable
           onClick={() => onChange([...value, { title: "", amount: "" }])}
           className="gap-1.5"
         >

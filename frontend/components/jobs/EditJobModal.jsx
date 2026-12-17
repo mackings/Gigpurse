@@ -189,7 +189,7 @@ export default function EditJobModal({ job, trigger, open, onOpenChange, dialogC
                   }
                 }}
               />
-              <Button type="button" variant="outline" onClick={addSkill}>
+              <Button type="button" variant="outline" repeatable onClick={addSkill}>
                 Add
               </Button>
             </div>
