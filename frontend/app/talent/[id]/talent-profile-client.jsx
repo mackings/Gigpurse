@@ -145,12 +145,7 @@ export default function TalentProfileClient({ id }) {
           {profileURL && <ShareLinkButton url={profileURL} className={styles.share} />}
         </div>
         <div className={styles.photo}>
-          {musician.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={musician.avatar_url} alt={displayName} />
-          ) : (
-            <span aria-hidden="true">{initials(displayName)}</span>
-          )}
+          <PhotoOrInitials key={musician.avatar_url} src={musician.avatar_url} name={displayName} />
         </div>
       </section>
 
@@ -380,5 +375,23 @@ function Review({ review }) {
       {review.comment && <p>{review.comment}</p>}
       <time dateTime={review.created_at}>{new Date(review.created_at).toLocaleDateString()}</time>
     </li>
+  );
+}
+
+// Initials stand in for a missing photo, and for one whose file no longer loads.
+function PhotoOrInitials({ src, name }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return <span aria-hidden="true">{initials(name)}</span>;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={name}
+      onError={() => setFailed(true)}
+      // It can fail before React is listening, on a page rendered by the server
+      ref={(img) => {
+        if (img?.complete && !img.naturalWidth) setFailed(true);
+      }}
+    />
   );
 }
