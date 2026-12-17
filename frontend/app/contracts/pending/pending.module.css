@@ -1,0 +1,46 @@
+/* Where PayPetal sends people back to, in a small popup or the whole tab.
+   Colours, type and the header come from components/account/account.module.css. */
+
+.hero.hero { min-height: 0; padding-top: calc(var(--bar, 4rem) + 0.75rem); padding-bottom: 1.5rem; }
+.intro.intro { margin: 0; }
+.intro.intro p { max-width: min(34rem, 50vw); margin-top: 0.375rem; font-size: var(--d-body); }
+/* Some messages come from the server in lower case. */
+.intro p::first-letter { text-transform: uppercase; }
+.mark.mark { bottom: 0.75rem; }
+
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; max-width: calc(40rem + var(--edge) * 2); padding: 2rem var(--edge) 5rem; }
+.waiting { display: flex; align-items: center; gap: 1.25rem; }
+.waiting > :first-child { flex: none; }
+.waiting p { min-width: 0; color: var(--muted-foreground); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.button.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 2.75rem;
+  padding: 0.125rem 1.125rem 0.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: var(--d-body);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.button.button:active { background: var(--ink); color: var(--ink-text); }
+.button.button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .button.button:hover { background: var(--ink); color: var(--ink-text); }
+}
+
+@media (max-width: 40rem) {
+  .body { gap: 1.5rem; padding: 1.25rem 1rem 4rem; }
+  /* These titles are sentences, so they're smaller than a page's name. */
+  .intro.intro h1 { max-width: 70vw; font-size: min(9.5vw, 2.5rem); line-height: 1; }
+  .intro.intro p { max-width: 66vw; }
+  .button.button { flex: 1 1 100%; min-height: 3rem; }
+}

@@ -1,22 +1,23 @@
 "use client";
 
 import { useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiPost } from "@/lib/api";
+import StepTrack from "@/components/payments/StepTrack";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import { LogoLoader } from "@/components/ui/logo-loader";
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import styles from "./pending.module.css";
 
 const POLL_INTERVAL_MS = 4000;
-// After this many failed checks, stop auto-polling and hand control back to
-// the user with a manual "Check again" button — PayPetal's confirmation is
-// asynchronous and can genuinely take longer than a user wants to sit on
-// this page for; the webhook finishes the job in the background regardless
-// of whether this page is still open.
-const MAX_AUTO_ATTEMPTS = 8;
+// PayPetal's confirmation can take a while. After this many checks the page
+// slows down and offers a "Check again" button too. Our server also hears from
+// PayPetal directly, so the payment is confirmed even if this page is closed.
+const QUICK_CHECKS = 8;
+const SLOW_POLL_INTERVAL_MS = 15000;
 
 // Outcomes that aren't simply "not confirmed yet". The message comes from the
 // backend.
@@ -26,6 +27,8 @@ const PROBLEM_TITLE = {
   payment_held: "We're checking your payment",
 };
 
+const STEPS = ["Checkout", "Confirming", "In escrow"];
+
 // Landing page a client/musician returns to after PayPetal's hosted
 // checkout — for both a job hire and a milestone payment (both use the same
 // "?reference=" redirect shape). Polls the matching finalize endpoint via
@@ -33,7 +36,6 @@ const PROBLEM_TITLE = {
 // PayPetal itself rather than trusting anything in the URL.
 export default function PendingPaymentView({ reference: referenceProp } = {}) {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const reference = referenceProp || searchParams.get("reference");
 
   const finalizeQuery = useQuery({
@@ -42,8 +44,8 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
     enabled: !!reference,
     retry: false,
     refetchInterval: (query) => {
-      if (query.state.data || query.state.fetchFailureCount >= MAX_AUTO_ATTEMPTS) return false;
-      return POLL_INTERVAL_MS;
+      if (query.state.data) return false;
+      return query.state.errorUpdateCount >= QUICK_CHECKS ? SLOW_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
     },
   });
 
@@ -56,7 +58,20 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
         ? "checking"
         : "pending";
   const problemTitle = status === "pending" ? PROBLEM_TITLE[finalizeQuery.error?.code] : undefined;
-  const autoPollingExhausted = finalizeQuery.failureCount >= MAX_AUTO_ATTEMPTS;
+  const waiting = status === "checking" || (status === "pending" && !problemTitle);
+  const canCheckAgain = status === "pending" && (!!problemTitle || finalizeQuery.errorUpdateCount >= QUICK_CHECKS);
+
+  const title = { confirmed: "Payment confirmed", missing: "Nothing to confirm" }[status] || problemTitle || "Confirming your payment";
+  const text =
+    status === "confirmed"
+      ? "Your money is in escrow. It's held safely until the work is done."
+      : status === "missing"
+        ? "This page needs a payment reference. You may have landed here directly."
+        : problemTitle
+          ? `${finalizeQuery.error.message}.`
+          : status === "checking"
+            ? "Checking with PayPetal..."
+            : "PayPetal hasn't confirmed this payment yet. This can take a moment.";
 
   // If this page loaded inside the payment popup (see lib/payment-popup.js),
   // let the opener know as soon as payment's confirmed and close itself —
@@ -69,74 +84,46 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
   }, [status]);
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4">
-      <div className="max-w-md w-full">
-        <Card>
-          <CardHeader className="text-center">
-            {status === "confirmed" ? (
-              <>
-                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto mb-2" />
-                <CardTitle className="text-2xl">Payment confirmed</CardTitle>
-                <CardDescription>
-                  Escrow has been funded for this milestone.
-                </CardDescription>
-              </>
-            ) : status === "missing" ? (
-              <>
-                <CardTitle className="text-2xl">Nothing to confirm</CardTitle>
-                <CardDescription>This page needs a payment reference — you may have landed here directly.</CardDescription>
-              </>
-            ) : problemTitle ? (
-              <>
-                <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto mb-2" />
-                <CardTitle className="text-2xl">{problemTitle}</CardTitle>
-                <CardDescription className="first-letter:uppercase">{finalizeQuery.error.message}.</CardDescription>
-              </>
-            ) : (
-              <>
-                <Clock className="w-10 h-10 text-amber-500 mx-auto mb-2" />
-                <CardTitle className="text-2xl">Confirming your payment</CardTitle>
-                <CardDescription>
-                  {status === "pending"
-                    ? "PayPetal hasn't confirmed this payment yet — this can take a moment. We'll keep checking, and you'll also get a notification the moment it's confirmed."
-                    : "Checking with PayPetal..."}
-                </CardDescription>
-              </>
-            )}
-          </CardHeader>
-          <CardContent className="flex flex-col items-center gap-3">
-            {status === "checking" && <LogoLoader size="sm" />}
+    <div className={`${account.page} ${posterFont.className}`}>
+      <section className={`${account.hero} ${styles.hero}`}>
+        <div className={account.art} aria-hidden="true">
+          <span className={`${account.mark} ${styles.mark}`} />
+        </div>
+        <div className={`${account.intro} ${styles.intro}`} role="status">
+          <h1>{title}</h1>
+          <p>{text}</p>
+        </div>
+      </section>
 
-            {status === "confirmed" && (
-              <Button asChild className="w-full">
-                <Link href={contractId ? `/contracts/${contractId}` : "/dashboard/client"}>View contract</Link>
-              </Button>
-            )}
+      <section className={styles.body} aria-label="Your payment">
+        {(waiting || status === "confirmed") && <StepTrack steps={STEPS} done={status === "confirmed" ? STEPS.length : 1} />}
 
-            {status === "pending" && (
-              <>
-                {!autoPollingExhausted ? (
-                  <LogoLoader size="sm" />
-                ) : (
-                  <Button variant="outline" onClick={() => finalizeQuery.refetch()} className="gap-1.5">
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    Check again
-                  </Button>
-                )}
-                <Button variant="ghost" onClick={() => router.push("/dashboard/client")} className="text-sm">
-                  I&apos;ll check back later
+        {waiting && (
+          <div className={styles.waiting}>
+            <LogoLoader size="sm" />
+            <p>We&apos;ll keep checking while this page is open. You can also leave: we&apos;ll notify you the moment it&apos;s confirmed.</p>
+          </div>
+        )}
+
+        <div className={styles.actions}>
+          {status === "confirmed" ? (
+            <Link href={contractId ? `/contracts/${contractId}` : "/dashboard/client"} className={styles.button}>
+              View contract
+            </Link>
+          ) : (
+            <>
+              {canCheckAgain && (
+                <Button variant="outline" className={styles.button} onClick={() => finalizeQuery.refetch()}>
+                  Check again
                 </Button>
-              </>
-            )}
-
-            {status === "missing" && (
-              <Button asChild variant="outline">
-                <Link href="/dashboard/client">Go to dashboard</Link>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              )}
+              <Link href="/dashboard/client" className={styles.button}>
+                {waiting ? "I'll check back later" : "Go to dashboard"}
+              </Link>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

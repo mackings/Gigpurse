@@ -6,12 +6,12 @@ import NavBar from "@/components/NavBar";
 import SideRail from "@/components/SideRail";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import Footer from "@/components/Footer";
-import { isContractRoute, isJobBoardRoute } from "@/lib/job-routes";
+import { isContractRoute, isJobBoardRoute, isPaymentReturnRoute } from "@/lib/job-routes";
 import { AUTH_ROUTES } from "@/components/auth/auth-routes";
 
 const NO_CHROME_ROUTES = ["/role-selection"];
 const PUBLIC_ROUTES_WITH_FOOTER = ["/", "/browse", "/pricing"];
-const REDESIGNED_ROUTES = ["/", "/browse", "/pricing", "/onboarding", "/messages", "/wallet", "/jobs/post", "/disputes", ...AUTH_ROUTES];
+const REDESIGNED_ROUTES = ["/", "/browse", "/pricing", "/onboarding", "/messages", "/wallet", "/jobs/post", "/disputes", "/terms", ...AUTH_ROUTES];
 
 // window.history.length is useless for "is there somewhere to go back to" —
 // Chromium seeds an about:blank entry in every fresh tab, so it reads >1
@@ -48,7 +48,7 @@ export default function SiteChrome({ children }) {
     else delete document.documentElement.dataset.rail;
   }, [hasRail, isLoading]);
 
-  const isRedesigned = REDESIGNED_ROUTES.includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || isContractRoute(pathname) || pathname === "/dashboard/client";
+  const isRedesigned = REDESIGNED_ROUTES.includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || isContractRoute(pathname) || isPaymentReturnRoute(pathname) || pathname === "/dashboard/client";
   const showChrome = !NO_CHROME_ROUTES.includes(pathname);
   const showFooter =
     PUBLIC_ROUTES_WITH_FOOTER.includes(pathname) || pathname.startsWith("/talent/");

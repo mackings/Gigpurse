@@ -1,6 +1,6 @@
 "use client";
 
-import { isContractRoute, isJobBoardRoute } from "@/lib/job-routes";
+import { isContractRoute, isJobBoardRoute, isPaymentReturnRoute } from "@/lib/job-routes";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -63,7 +63,9 @@ export default function NavBar() {
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
   const isAuthPage = AUTH_ROUTES.includes(pathname);
-  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding", "/messages", "/wallet", "/jobs/post", "/disputes"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || isContractRoute(pathname) || pathname === "/dashboard/client";
+  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding", "/messages", "/wallet", "/jobs/post", "/disputes", "/terms"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || isContractRoute(pathname) || isPaymentReturnRoute(pathname) || pathname === "/dashboard/client";
+  // No hero to lie on: the bar is always filled, or its white links would vanish.
+  const isPlain = pathname === "/terms";
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;
@@ -102,7 +104,7 @@ export default function NavBar() {
     <nav
       data-topbar=""
       className={`sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border ${
-        isPoster ? `${styles.poster} ${isHomeHero ? styles.overWhite : ""} ${isAuthPage ? styles.overForm : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
+        isPoster ? `${styles.poster} ${isHomeHero ? styles.overWhite : ""} ${isAuthPage ? styles.overForm : ""} ${isScrolled || isMenuOpen || isPlain ? styles.filled : ""}` : ""
       }`}
     >
       <div className="px-4 sm:px-6 lg:px-8">

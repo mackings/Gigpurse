@@ -1,3 +1,8 @@
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import BackButton from "./BackButton";
+import styles from "./terms.module.css";
+
 export const metadata = {
   title: "Terms and Conditions — GigPurse",
   description: "The terms and conditions for using GigPurse.",
@@ -34,22 +39,23 @@ const sections = [
   },
 ];
 
+// Just the text on a blank page.
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background py-12 px-4">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-3xl font-bold text-foreground tracking-tight">Terms and Conditions</h1>
-        <p className="text-muted-foreground mt-2">Last updated 2026-07-10.</p>
-
-        <div className="mt-8 space-y-6">
-          {sections.map((s) => (
-            <div key={s.title}>
-              <h2 className="font-semibold text-foreground mb-1.5">{s.title}</h2>
-              <p className="text-muted-foreground leading-relaxed">{s.body}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+    <div className={`${account.page} ${posterFont.className}`}>
+      <article className={styles.text}>
+        <BackButton />
+        <h1>Terms and Conditions</h1>
+        <p>
+          Last updated <time dateTime="2026-07-10">10 July 2026</time>.
+        </p>
+        {sections.map((s) => (
+          <section key={s.title}>
+            <h2>{s.title}</h2>
+            <p>{s.body}</p>
+          </section>
+        ))}
+      </article>
     </div>
   );
 }
