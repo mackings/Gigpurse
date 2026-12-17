@@ -1,12 +1,16 @@
 /* The rail down the left for signed-in accounts on wider screens. Shown
-   only when SiteChrome marks the page for it (see globals.css). */
-.rail {
+   only when SiteChrome marks the page for it (see globals.css). .menu is the
+   same Alerts list opened from the top bar's bell, where there's no rail. */
+.rail,
+.menu {
   --ink: #104e43;
   --ink-text: #fff;
   --paper: #fff;
   --line: #104e43;
   --wash: #e9f1ef;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.rail {
   position: sticky;
   z-index: 60;
   top: 0;
@@ -22,7 +26,7 @@
   background: var(--paper);
   color: var(--ink);
 }
-:global(.dark) .rail { --ink: #faaa1f; --ink-text: #1a1a1a; --paper: #1a1a1a; --line: #333; --wash: #262626; }
+:global(.dark) :is(.rail, .menu) { --ink: #faaa1f; --ink-text: #1a1a1a; --paper: #1a1a1a; --line: #333; --wash: #262626; }
 
 .logo { display: grid; place-items: center; height: 3rem; margin-bottom: 0.25rem; }
 .logo span { width: 2.25rem; height: 2.375rem; background: var(--ink); mask: url("/brand/signup/mark.webp") center / contain no-repeat; }
@@ -48,7 +52,8 @@
 .link[aria-current="page"] svg { color: var(--ink-text); }
 .link:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
 .icon { position: relative; display: grid; }
-.badge {
+.badge,
+.bellBadge {
   position: absolute;
   top: -0.375rem;
   right: -0.625rem;
@@ -63,7 +68,8 @@
   font-weight: 600;
   font-stretch: 100%;
 }
-:global(.dark) .badge { background: #faaa1f; color: #1a1a1a; }
+.bellBadge { top: 0; right: 0; }
+:global(.dark) :is(.badge, .bellBadge) { background: #faaa1f; color: #1a1a1a; }
 
 /* The account: initials in the ink colour on the page colour, flipped
    while you're on your profile. */
@@ -155,9 +161,13 @@ button.link { width: 100%; cursor: pointer; }
 .alertsHead { position: sticky; z-index: 1; top: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.875rem 1.25rem 0.625rem; border-bottom: 2px solid var(--wash); background: var(--paper); }
 .alertsHead strong { font-size: var(--d-lead); font-weight: 600; }
 .alertsHead span { color: var(--muted-foreground); font-size: var(--d-small); }
-.flyout .pushToggle { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; padding: 0.25rem 1.25rem; color: var(--muted-foreground); font-size: var(--d-small); cursor: pointer; transition: background-color 140ms ease; }
-.flyout .pushToggle:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
-.flyout .pushToggle:disabled { cursor: default; opacity: 0.6; }
+.pushToggle.pushToggle { display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; min-height: 2.5rem; padding: 0.25rem 1.25rem; color: var(--muted-foreground); font-size: var(--d-small); cursor: pointer; transition: background-color 140ms ease; }
+.pushToggle.pushToggle:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.pushToggle.pushToggle:disabled { cursor: default; opacity: 0.6; }
+.menu.menu { width: min(23rem, calc(100vw - 2rem)); max-height: min(32rem, var(--radix-dropdown-menu-content-available-height)); padding: 0 0 0.5rem; border: 2px solid var(--line); border-radius: 0; background: var(--paper); color: var(--foreground); line-height: 1.45; box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.25); }
+.menu [role="menuitem"] { border-radius: 0; color: var(--foreground); }
+.menu .pushToggle[role="menuitem"] { color: var(--muted-foreground); }
+.menu [role="menuitem"][data-highlighted] { background: var(--wash); }
 .caughtUp { padding: 1.5rem 1.25rem; color: var(--muted-foreground); text-align: center; }
 .notes { display: grid; }
 .notes button { display: grid; gap: 0.125rem; width: 100%; padding: 0.75rem 1.25rem; text-align: left; cursor: pointer; transition: background-color 140ms ease; }
@@ -172,7 +182,7 @@ button.link { width: 100%; cursor: pointer; }
   .flyout a:hover,
   .notes button:hover,
   .expand:hover,
-  .flyout .pushToggle:not(:disabled):hover,
+  .pushToggle.pushToggle:not(:disabled):hover,
   .actions button:hover { background: var(--wash); }
 }
 

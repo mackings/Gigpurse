@@ -15,6 +15,8 @@ import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { refreshScreen } from "@/lib/query-client";
+import { posterFont } from "@/lib/poster-font";
+import styles from "@/components/SideRail.module.css";
 
 function unit(n, label) {
   return `${n} ${label}${n === 1 ? "" : "s"} ago`;
@@ -114,61 +116,45 @@ export default function NotificationBell({ className }) {
   return (
     <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className={`relative ${className || ""}`}>
+        <Button variant="ghost" size="icon" aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"} className={`relative ${className || ""}`}>
           <Bell className="w-4 h-4" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center">
+            <span className={styles.bellBadge} aria-hidden="true">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 max-h-96 overflow-y-auto">
-        <div className="px-2 py-1.5 flex items-center justify-between">
-          <p className="text-sm font-medium">Notifications</p>
-          {unreadCount > 0 && <span className="text-xs text-muted-foreground">{unreadCount} unread</span>}
-        </div>
+      {/* The same list as the side rail's Alerts, in the rail's own styles. */}
+      <DropdownMenuContent align="end" collisionPadding={16} className={`${styles.menu} ${posterFont.className}`}>
+        <header className={styles.alertsHead}>
+          <strong>Notifications</strong>
+          {unreadCount > 0 && <span>{unreadCount} unread</span>}
+        </header>
         {pushSupported && (
-          <DropdownMenuItem
-            onSelect={(e) => e.preventDefault()}
-            onClick={togglePush}
-            disabled={pushLoading}
-            className="gap-2 text-xs text-muted-foreground justify-center mb-1"
-          >
-            {pushLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : pushSubscribed ? (
-              <BellOff className="w-3.5 h-3.5" />
-            ) : (
-              <BellRing className="w-3.5 h-3.5" />
-            )}
+          <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={togglePush} disabled={pushLoading} className={styles.pushToggle}>
+            {pushLoading ? <Loader2 className="animate-spin" aria-hidden="true" /> : pushSubscribed ? <BellOff aria-hidden="true" /> : <BellRing aria-hidden="true" />}
             {pushSubscribed ? "Turn off push notifications" : "Enable push notifications"}
           </DropdownMenuItem>
         )}
         {notifications.length === 0 ? (
-          <p className="px-2 py-6 text-sm text-muted-foreground text-center">You&apos;re all caught up.</p>
+          <p className={styles.caughtUp}>You&apos;re all caught up.</p>
         ) : (
-          notifications.map((n) => (
-            <DropdownMenuItem
-              key={n.id}
-              onSelect={() => selectNotification(n)}
-              className={`flex flex-col items-start gap-0.5 whitespace-normal ${!n.is_read ? "bg-accent/60" : ""}`}
-            >
-              <div className="flex items-center gap-1.5 w-full">
-                {!n.is_read && <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
-                <p className="text-sm font-medium truncate">{n.title}</p>
-              </div>
-              <p className="text-xs text-muted-foreground">{n.message}</p>
-              <p className="text-[11px] text-muted-foreground/70">{timeAgo(n.created_at)}</p>
-            </DropdownMenuItem>
-          ))
+          <div className={styles.notes}>
+            {notifications.map((n) => (
+              <DropdownMenuItem key={n.id} asChild onSelect={() => selectNotification(n)}>
+                <button type="button" data-unread={!n.is_read || undefined}>
+                  <strong>{n.title}</strong>
+                  {n.message && <span>{n.message}</span>}
+                  <time dateTime={n.created_at}>{timeAgo(n.created_at)}</time>
+                </button>
+              </DropdownMenuItem>
+            ))}
+          </div>
         )}
         {unreadCount > 0 && (
-          <DropdownMenuItem
-            onSelect={() => notifications.filter((n) => !n.is_read).forEach((n) => markAsRead(n.id))}
-            className="gap-2 text-xs text-muted-foreground justify-center mt-1"
-          >
-            <CheckCheck className="w-3.5 h-3.5" />
+          <DropdownMenuItem onSelect={() => notifications.filter((n) => !n.is_read).forEach((n) => markAsRead(n.id))} className={styles.pushToggle}>
+            <CheckCheck aria-hidden="true" />
             Mark all as read
           </DropdownMenuItem>
         )}
