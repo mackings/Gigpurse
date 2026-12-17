@@ -1,21 +1,20 @@
-/* Pricing: the two rates are the artwork, either side of one straight line.
-   White is only ever used for text. */
+/* Pricing: the two rates are the artwork, either side of one straight line. */
 .page {
   --orange: #ec5e10;
   --teal: #104e43;
   --deep: #0a2f28;
   --amber: #faaa1f;
   --black: #1a1a1a;
-  --cream: #ffe5b3;
+  --pale: #fff; /* the brand cream in dark mode */
   --white: #fff;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 4vw, 4.5rem);
 
   /* ink = headings and lines, text = body, fill = button hover */
-  --ink: var(--cream);
+  --ink: var(--pale);
   --text: var(--white);
-  --fill: var(--cream);
+  --fill: var(--pale);
   --fill-text: var(--black);
   --bg: var(--teal);
   --badge: var(--orange);
@@ -25,7 +24,7 @@
   font-size: 1.0625rem;
   line-height: 1.5;
 }
-:global(.dark) .page { --ink: var(--amber); --fill: var(--amber); --bg: var(--black); --badge: var(--amber); }
+:global(.dark) .page { --pale: #ffe5b3; --ink: var(--amber); --fill: var(--amber); --bg: var(--black); --badge: var(--amber); }
 .page svg { flex: none; }
 .page h2 { color: var(--ink); font-size: clamp(2.75rem, 5.5vw, 5rem); font-weight: 600; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.02em; }
 
@@ -53,7 +52,7 @@
 /* ---- Client | Talent ---- */
 .sides {
   --cut: 50%;
-  --client-bg: var(--cream);
+  --client-bg: var(--pale);
   --talent-bg: var(--deep);
   position: relative;
   isolation: isolate;
@@ -156,7 +155,7 @@
 .page .detail { max-width: 60ch; padding-bottom: 1.125rem; font-size: 1.0625rem; line-height: 1.5; }
 
 /* ---- Worked example and escrow ---- */
-.paper { --bg: var(--cream); --ink: var(--teal); --text: var(--black); }
+.paper { --bg: var(--pale); --ink: var(--teal); --text: var(--black); }
 :global(.dark) .paper { --bg: var(--teal); --ink: var(--amber); --text: var(--white); }
 .intro { margin-top: 1rem; font-size: 1.1875rem; }
 .money {
@@ -165,7 +164,7 @@
   gap: 0.625rem;
   margin: 2rem 0 clamp(4rem, 8vw, 7rem);
 }
-.money > div { --ink: var(--cream); min-width: 0; padding: 1.25rem 1.5rem 1.5rem; background: var(--teal); color: var(--white); }
+.money > div { --ink: var(--pale); min-width: 0; padding: 1.25rem 1.5rem 1.5rem; background: var(--teal); color: var(--white); }
 .pays { grid-column: 1 / -1; }
 .money .receives { background: var(--deep); }
 .money .earns { background: var(--orange); color: var(--black); --ink: var(--black); }

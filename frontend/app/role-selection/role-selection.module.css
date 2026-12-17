@@ -1,18 +1,18 @@
-/* Brand colours from the GigPurse Brand Manual. Light mode is cream and deep
+/* Brand colours from the GigPurse Brand Manual. Light mode is white and deep
    teal, with orange only as the accent; dark is jet black, teal and amber. */
 .stage {
   --orange: #ec5e10;
   --teal: #104e43;
   --amber: #faaa1f;
   --black: #1a1a1a;
-  --cream: #ffe5b3;
+  --pale: #fff; /* the brand cream in dark mode */
   --white: #fff;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 3vw, 3rem);
   --word: min(7vw, 11rem); /* Organization, the longest, has to fit a third */
 
-  --hire-bg: var(--cream);
+  --hire-bg: var(--pale);
   --hire-ink: var(--teal);
   --hire-text: var(--black);
   --hire-art: var(--teal);
@@ -23,8 +23,8 @@
   --organization-bg: #4b5351;
   --organization-ink: #d5dad8;
   --organization-art: var(--black);
-  --button: var(--cream);
-  --button-fill: var(--cream);
+  --button: var(--pale);
+  --button-fill: var(--pale);
   --button-bg: var(--play-bg);
 
   /* Where the two straight dividing lines stand. Every layer and every click
@@ -49,11 +49,12 @@
 }
 /* Jet black, deep teal and amber: the manual's dark-mode pairing. */
 :global(.dark) .stage {
+  --pale: #ffe5b3;
   --hire-bg: var(--black);
   --hire-ink: var(--amber);
   --hire-text: var(--white);
   --hire-art: #6b4d1c;
-  --hire-slash: var(--cream);
+  --hire-slash: var(--pale);
   --play-slash: var(--amber);
   --organization-bg: #303635;
   --organization-ink: #b9c0be;
@@ -120,7 +121,7 @@
 }
 .top a { pointer-events: auto; }
 .brand img { height: 2.5rem; width: auto; }
-:global(.dark) .onCream,
+:global(.dark) .onPale,
 :global(html:not(.dark)) .onDark { display: none; }
 .login {
   display: inline-flex;
@@ -169,7 +170,7 @@
 .hire { color: var(--hire-ink); --slash: var(--hire-slash); }
 .hire .description { color: var(--hire-text); }
 .hire input { clip-path: var(--hire-shape); }
-.play { color: var(--cream); --slash: var(--play-slash); }
+.play { color: var(--pale); --slash: var(--play-slash); }
 .play input { clip-path: var(--play-shape); }
 .organization { color: var(--organization-ink); --slash: var(--organization-ink); }
 .organization input { clip-path: var(--organization-shape); }
@@ -229,7 +230,7 @@
   min-width: 17rem;
   min-height: 4rem;
   padding: 0.75rem 2.25rem;
-  border: 3px solid rgb(255 229 179 / 0.6);
+  border: 3px solid color-mix(in srgb, var(--pale) 60%, transparent);
   background: var(--button-bg);
   color: var(--white);
   font-size: 1.625rem;

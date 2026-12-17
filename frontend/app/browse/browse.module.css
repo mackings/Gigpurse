@@ -1,4 +1,4 @@
-/* Browse Talent, in the homepage's language: cream and deep teal in light mode
+/* Browse Talent, in the homepage's language: white and deep teal in light mode
    with orange as the accent; jet black, teal and amber in dark mode. */
 .page,
 .popover,
@@ -7,7 +7,7 @@
   --teal: #104e43;
   --amber: #faaa1f;
   --black: #1a1a1a;
-  --cream: #ffe5b3;
+  --pale: #fff; /* the brand cream in dark mode */
   --white: #fff;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -16,18 +16,18 @@
   --hero-bg: var(--teal);
   --hero-panel: #0c4037;
   --hero-art: #08291f;
-  --hero-ink: var(--cream);
-  --hero-mark: var(--cream);
-  --highlight: var(--cream);
+  --hero-ink: var(--pale);
+  --hero-mark: var(--pale);
+  --highlight: var(--pale);
   --badge: var(--orange);
-  --paper: var(--cream);
+  --paper: var(--pale);
   --paper-ink: var(--teal);
 
   /* The shared form controls read these tokens. */
-  --popover: var(--cream);
+  --popover: var(--pale);
   --popover-foreground: var(--black);
   --foreground: var(--black);
-  --muted-foreground: #5a5140;
+  --muted-foreground: #4d5654;
   --input: var(--teal);
   --ring: var(--teal);
   --accent: var(--teal);
@@ -36,6 +36,7 @@
   --show-ink: var(--white);
 }
 :global(.dark) :is(.page, .popover, .options) {
+  --pale: #ffe5b3;
   --hero-bg: var(--black);
   --hero-panel: var(--teal);
   --hero-art: #0a2f28;

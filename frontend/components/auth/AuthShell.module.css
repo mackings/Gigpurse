@@ -1,21 +1,21 @@
-/* Login, sign-up and the other account forms. White is only used for text. */
+/* Login, sign-up and the other account forms. */
 .shell {
   --teal: #104e43;
   --deep: #0a2f28;
   --amber: #faaa1f;
   --black: #1a1a1a;
-  --cream: #ffe5b3;
+  --pale: #fff; /* the brand cream in dark mode */
   --white: #fff;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 4vw, 4.5rem);
 
-  --paper: var(--cream);
+  --paper: var(--pale);
   --ink: var(--teal);
-  --mark-ink: var(--cream);
+  --mark-ink: var(--pale);
   --button-bg: var(--teal);
   --button-text: var(--white);
-  --fill: var(--cream);
+  --fill: var(--pale);
 
   /* Where the straight dividing line stands. It stays left of the top bar's
      links, which need 35rem when signed in. */
@@ -25,7 +25,7 @@
   /* The shared form controls read these tokens. */
   --foreground: var(--black);
   --card-foreground: var(--black);
-  --muted-foreground: #5a5140;
+  --muted-foreground: #4d5654;
   --input: var(--teal);
   --ring: var(--teal);
   --primary: var(--teal);
@@ -40,6 +40,7 @@
   color: var(--foreground);
 }
 :global(.dark) .shell {
+  --pale: #ffe5b3;
   --paper: var(--black);
   --ink: var(--amber);
   --mark-ink: var(--amber);

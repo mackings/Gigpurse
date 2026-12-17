@@ -3,8 +3,8 @@
    Re-pointing the theme tokens recolours everything inside it, menu included. */
 .poster {
   --bar: #104e43;
-  --highlight: #ffe5b3;
-  --outline: #ffe5b3;
+  --highlight: #fff;
+  --outline: #fff;
   --background: var(--bar);
   --foreground: #fff;
   --muted-foreground: #fff;
@@ -35,26 +35,26 @@
   .poster .outlined:hover { background: var(--highlight); border-color: var(--highlight); color: #1a1a1a; }
 }
 
-/* At the top of the homepage in light mode, whatever sits on the cream side of
+/* At the top of the homepage in light mode, whatever sits on the white side of
    the hero's line needs dark ink rather than white. */
-.onCream { display: none; }
-:global(html:not(.dark)) .overCream:not(.filled) .onCream { display: block; }
-:global(html:not(.dark)) .overCream:not(.filled) .onDark { display: none; }
+.onWhite { display: none; }
+:global(html:not(.dark)) .overWhite:not(.filled) .onWhite { display: block; }
+:global(html:not(.dark)) .overWhite:not(.filled) .onDark { display: none; }
 @media (max-width: 60rem) {
-  :global(html:not(.dark)) .overCream:not(.filled) { --foreground: #1a1a1a; --muted-foreground: #1a1a1a; --accent: rgb(16 78 67 / 0.12); --muted: rgb(16 78 67 / 0.12); }
+  :global(html:not(.dark)) .overWhite:not(.filled) { --foreground: #1a1a1a; --muted-foreground: #1a1a1a; --accent: rgb(16 78 67 / 0.12); --muted: rgb(16 78 67 / 0.12); }
 }
-/* On cream the button is solid teal, so its cream hover still shows. */
+/* On white the button is solid teal, so its white hover still shows. */
 @media (max-width: 60rem) {
-  :global(html:not(.dark)) .overCream:not(.filled) .outlined { border-color: #104e43; }
-  :global(html:not(.dark)) .overCream:not(.filled) .outlined:not(:hover, :active) { background: #104e43; color: #fff; }
+  :global(html:not(.dark)) .overWhite:not(.filled) .outlined { border-color: #104e43; }
+  :global(html:not(.dark)) .overWhite:not(.filled) .outlined:not(:hover, :active) { background: #104e43; color: #fff; }
 }
 /* Between these widths the hero's line passes just after Pricing (see --cut in
-   landing.module.css), so those two links are on the cream. */
+   landing.module.css), so those two links are on the white. */
 @media (min-width: 60.01rem) and (max-width: 75rem) {
-  :global(html:not(.dark)) .overCream:not(.filled) :is(.first, .second) { --accent: rgb(16 78 67 / 0.12); color: #1a1a1a; }
+  :global(html:not(.dark)) .overWhite:not(.filled) :is(.first, .second) { --accent: rgb(16 78 67 / 0.12); color: #1a1a1a; }
 }
 
-/* On login, sign-up and the like, the links lie on the cream form side and the
+/* On login, sign-up and the like, the links lie on the white form side and the
    logo on the green. Stacked, the whole bar is on green and needs no change. */
 @media (min-width: 60.01rem) {
   :global(html:not(.dark)) .overForm:not(.filled) { --background: transparent; --foreground: #1a1a1a; --muted-foreground: #1a1a1a; --accent: rgb(16 78 67 / 0.12); --muted: rgb(16 78 67 / 0.12); }

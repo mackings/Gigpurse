@@ -4,11 +4,11 @@ import Image from "next/image";
 // `poster` is the redesigned look (the brand manual's deep teal footer). Pages
 // that haven't been redesigned yet keep the original.
 const POSTER_COLORS =
-  "bg-[#104e43] text-white/85 [--foreground:#fff] [--primary:#ffe5b3] [--border:rgb(255_255_255/0.2)]";
+  "bg-[#104e43] text-white/85 [--foreground:#fff] [--border:rgb(255_255_255/0.2)]";
 
-export default function Footer({ poster = false }) {
+export default function Footer({ poster = false, white = false }) {
   return (
-    <footer className={poster ? POSTER_COLORS : "bg-muted/40 border-t border-border text-muted-foreground"}>
+    <footer className={poster ? `${POSTER_COLORS} [--primary:#fff] ${white ? "" : "dark:[--primary:#ffe5b3]"}` : "bg-muted/40 border-t border-border text-muted-foreground"}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-10">
           <div>

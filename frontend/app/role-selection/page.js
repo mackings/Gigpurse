@@ -67,7 +67,7 @@ export default function RoleSelection() {
 
       <header className={styles.top}>
         <Link href="/" className={styles.brand}>
-          <Image className={styles.onCream} src="/brand/gigpurse-wordmark-teal.webp" alt="GigPurse" width={1825} height={502} loading="eager" unoptimized />
+          <Image className={styles.onPale} src="/brand/gigpurse-wordmark-teal.webp" alt="GigPurse" width={1825} height={502} loading="eager" unoptimized />
           <Image className={styles.onDark} src="/brand/gigpurse-wordmark-white.webp" alt="GigPurse" width={1825} height={502} loading="eager" unoptimized />
         </Link>
         <Link href="/login" className={styles.login}>

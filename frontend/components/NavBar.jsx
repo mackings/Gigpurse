@@ -98,7 +98,7 @@ export default function NavBar() {
   return (
     <nav
       className={`sticky top-0 z-50 bg-background/90 backdrop-blur-md border-b border-border ${
-        isPoster ? `${styles.poster} ${isHomeHero ? styles.overCream : ""} ${isAuthPage ? styles.overForm : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
+        isPoster ? `${styles.poster} ${isHomeHero ? styles.overWhite : ""} ${isAuthPage ? styles.overForm : ""} ${isScrolled || isMenuOpen ? styles.filled : ""}` : ""
       }`}
     >
       <div className="px-4 sm:px-6 lg:px-8">
@@ -113,7 +113,7 @@ export default function NavBar() {
                   height={502}
                   loading="eager"
                   unoptimized
-                  className={`h-8 md:h-9 w-auto ${styles.onCream}`}
+                  className={`h-8 md:h-9 w-auto ${styles.onWhite}`}
                 />
                 <Image
                   src="/brand/gigpurse-wordmark-white.webp"

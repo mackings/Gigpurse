@@ -43,7 +43,8 @@ export default function SiteChrome({ children }) {
     <div className={`min-h-screen bg-background flex flex-col ${accent}`}>
       <NavBar />
       <main className="flex-1">{children}</main>
-      {showFooter && <Footer poster={isRedesigned} />}
+      {/* The homepage has no cream in dark mode either. */}
+      {showFooter && <Footer poster={isRedesigned} white={pathname === "/"} />}
     </div>
   );
 }

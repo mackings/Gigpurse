@@ -1,43 +1,42 @@
 /* The homepage as a run of gig posters. Brand colours come from the GigPurse
-   Brand Manual. Light mode is cream and deep teal, with orange only as the accent;
+   Brand Manual. Light mode is white and deep teal, with orange only as the accent;
    dark mode is jet black, teal and amber. */
 .page {
   --orange: #ec5e10;
   --teal: #104e43;
   --amber: #faaa1f;
   --black: #1a1a1a;
-  --cream: #ffe5b3;
   --white: #fff;
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 4vw, 4.5rem);
 
   /* Loud panels: hero and closing section */
-  --loud-bg: var(--cream);
+  --loud-bg: var(--white);
   --loud-ink: var(--teal);
   --loud-text: var(--black);
   --loud-art: var(--teal);
-  --mark-on-teal: var(--cream);
+  --mark-on-teal: var(--white);
   --accent: var(--orange);
   --slab-bg: var(--orange);
   --slab-ink: var(--black);
-  --button-bg: var(--cream);
+  --button-bg: var(--white);
   --line: var(--teal);
   --talent-bg: var(--teal);
   --talent-ink: var(--white);
   /* Calmer panels */
   --paper: var(--teal);
-  --paper-ink: var(--cream);
+  --paper-ink: var(--white);
   --paper-text: var(--white);
-  --seam: var(--cream);
+  --seam: var(--white);
   --seam-ink: var(--teal);
   --seam-text: var(--black);
   --seam-step-bg: var(--teal);
-  --seam-step-ink: var(--cream);
-  --wall: var(--cream);
+  --seam-step-ink: var(--white);
+  --wall: var(--white);
   --wall-ink: var(--teal);
-  --wall-text: #40392c;
-  --tint-a: var(--cream);
+  --wall-text: #3a4240;
+  --tint-a: var(--white);
 
   overflow: clip;
   font-size: 1.0625rem;
@@ -56,9 +55,9 @@
   --button-bg: var(--amber);
   --line: var(--amber);
   --seam: var(--teal);
-  --seam-ink: var(--cream);
+  --seam-ink: var(--white);
   --seam-text: var(--white);
-  --seam-step-bg: var(--cream);
+  --seam-step-bg: var(--white);
   --seam-step-ink: var(--teal);
   --paper: #262b2a;
   --paper-ink: var(--amber);
@@ -146,8 +145,8 @@
 .split:has(.hireLink:active) { --left: var(--button-bg); }
 .split:has(.talentLink:active) { --right: var(--button-bg); }
 .split a:active { color: var(--black); }
-/* Light mode: the side you pick is cream and the other side is always teal, so
-   the fill shows even on a half that was cream to begin with. */
+/* Light mode: the side you pick is white and the other side is always teal, so
+   the fill shows even on a half that was white to begin with. */
 :global(html:not(.dark)) .split:has(.hireLink:active) { --right: var(--teal); }
 :global(html:not(.dark)) .split:has(.hireLink:active) .talentLink { color: var(--white); }
 :global(html:not(.dark)) .split:has(.talentLink:active) { --left: var(--teal); }
@@ -223,7 +222,7 @@
   background: var(--slab-bg);
   color: var(--slab-ink);
 }
-:global(html:not(.dark)) .headline .slab { color: var(--cream); }
+:global(html:not(.dark)) .headline .slab { color: var(--white); }
 .hero .split { margin-block: 1.75rem 2rem; }
 .hero .lede { max-width: 31rem; }
 .stats { display: flex; gap: clamp(1.25rem, 2.5vw, 2.5rem); }
@@ -238,7 +237,7 @@
   align-items: center;
   gap: 0.875rem;
   padding: 0.875rem 1.5rem 0.9375rem 1.25rem;
-  background: var(--cream);
+  background: var(--white);
   color: var(--black);
   animation: rise 600ms var(--out) 900ms backwards;
 }
@@ -250,7 +249,7 @@
   height: 2.25rem;
   background: var(--teal);
   color: var(--white);
-  border: 2px solid var(--cream);
+  border: 2px solid var(--white);
   border-radius: 50%;
   font-size: 0.75rem;
   font-weight: 600;
@@ -361,7 +360,7 @@
   place-items: center;
   width: 3rem;
   height: 3rem;
-  background: var(--cream);
+  background: var(--white);
   color: var(--black);
 }
 .wall li:first-child .posterIcon { left: var(--edge); }
@@ -394,12 +393,12 @@
 /* In light mode the page closes on teal. */
 :global(html:not(.dark)) .cta {
   --loud-bg: var(--teal);
-  --loud-ink: var(--cream);
+  --loud-ink: var(--white);
   --loud-text: var(--white);
   --loud-art: #0a2f28;
-  --cta-mark: var(--cream);
-  --line: var(--cream);
-  --talent-bg: var(--cream);
+  --cta-mark: var(--white);
+  --line: var(--white);
+  --talent-bg: var(--white);
   --talent-ink: var(--black);
 }
 .ctaCopy { display: grid; justify-items: start; gap: 1.5rem; max-width: 52rem; }
@@ -483,7 +482,7 @@
   .heroBand,
   :global(.dark) .heroBand { right: -12%; width: 124%; }
   .headline { font-size: clamp(2.75rem, 14.2vw, 8rem); }
-  /* The edge keeps the cream strip apart from the cream G behind it. */
+  /* The edge keeps the white strip apart from the white G behind it. */
   .rating { right: auto; left: var(--edge); bottom: 1.25rem; box-shadow: 0 0 0 4px var(--teal); }
 
   .how { padding-bottom: 0; }
