@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { UploadCloud, Link2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiGet, apiUpload } from "@/lib/api";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Two ways in: drop/browse for files (uploaded straight away, one item per
 // file) or paste a link (previewed via the backend's oEmbed/Open Graph
@@ -114,7 +115,7 @@ export default function PortfolioComposer({ onAdd, nextOrder }) {
                 className="hidden"
               />
               {isUploading ? (
-                <Loader2 className="w-6 h-6 mx-auto animate-spin text-primary" />
+                <LogoLoader size="sm" className="mx-auto" />
               ) : (
                 <>
                   <UploadCloud className="w-6 h-6 mx-auto text-muted-foreground" />

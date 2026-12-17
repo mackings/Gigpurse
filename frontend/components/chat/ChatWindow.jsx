@@ -17,8 +17,9 @@ import CreateMilestonesModal from "@/components/milestones/CreateMilestonesModal
 import BookingRequestPanel from "@/components/booking/BookingRequestPanel";
 import FirstMessageDialog from "@/components/chat/FirstMessageDialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
-import { ArrowLeft, ChevronDown, ChevronUp, Info, Loader2, Plus, Send } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronUp, Info, Plus, Send } from "lucide-react";
 import PendingApplicationsBar from "@/components/chat/PendingApplicationsBar";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 function MilestonePanel({ contractId, contractIds }) {
   const { user } = useCurrentUser();
@@ -258,7 +259,7 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
       <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-1 bg-muted/10">
         {isLoading ? (
           <div className="flex justify-center py-12">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            <LogoLoader size="sm" />
           </div>
         ) : messages?.length ? (
           messages.map((msg, idx) => {

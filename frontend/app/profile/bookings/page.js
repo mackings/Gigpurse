@@ -12,7 +12,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import StatusBadge from "@/components/ui/status-badge";
 import IconBadge from "@/components/ui/icon-badge";
 import { formatMoney, postedAgo } from "@/lib/utils";
-import { Loader2, MessageCircle, MapPin, Calendar, CalendarClock } from "lucide-react";
+import { MessageCircle, MapPin, Calendar, CalendarClock } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const tabs = [
   { value: "all", label: "All" },
@@ -55,7 +56,7 @@ export default function BookingsPage() {
 
       {isLoading ? (
         <div className="flex justify-center py-24">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <LogoLoader />
         </div>
       ) : sorted.length ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

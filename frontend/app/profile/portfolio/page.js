@@ -9,6 +9,7 @@ import PortfolioComposer from "@/components/portfolio/PortfolioComposer";
 import PortfolioItemCard from "@/components/portfolio/PortfolioItemCard";
 import PortfolioLightbox from "@/components/portfolio/PortfolioLightbox";
 import ShareLinkButton from "@/components/ShareLinkButton";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function TalentPortfolio() {
   const [isLoading, setIsLoading] = useState(true);
@@ -74,7 +75,7 @@ export default function TalentPortfolio() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

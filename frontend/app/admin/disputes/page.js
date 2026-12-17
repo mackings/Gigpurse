@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/select";
 import AdvancedFilters from "@/components/admin/AdvancedFilters";
 import { postedAgo } from "@/lib/utils";
-import { Loader2, ShieldAlert, FileText, Clock, ChevronRight, Search } from "lucide-react";
+import { ShieldAlert, FileText, Clock, ChevronRight, Search } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Mirrors components/ui/status-badge.jsx's semantic mapping (same
 // --status-* tokens) rather than its own hand-picked Tailwind literals.
@@ -135,7 +136,7 @@ export default function AdminDisputes() {
 
       {isLoading ? (
         <div className="flex justify-center py-24">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <LogoLoader />
         </div>
       ) : filtered.length ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

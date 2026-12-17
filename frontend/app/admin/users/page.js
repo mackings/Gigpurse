@@ -11,9 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, CheckCircle2, XCircle, Search } from "lucide-react";
+import { CheckCircle2, XCircle, Search } from "lucide-react";
 import AdvancedFilters from "@/components/admin/AdvancedFilters";
 import { roleBadgeClass } from "@/lib/role-colors";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const emptyAdvanced = { verified: "any", disabled: "any", from: "", to: "" };
 
@@ -64,7 +65,7 @@ export default function AdminUsers() {
   if (isLoading) {
     return (
       <div className="flex justify-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

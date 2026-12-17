@@ -12,7 +12,8 @@ import MoneyTimeline from "@/components/payments/MoneyTimeline";
 import { ApplicationActions, canChangeApplication } from "@/components/jobs/MyApplicationCard";
 import { instrumentIcon } from "@/lib/instrument-icons";
 import { formatMoney } from "@/lib/utils";
-import { FileText, Loader2, MapPin } from "lucide-react";
+import { FileText, MapPin } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const tabs = [
   { value: "pending", label: "Pending" },
@@ -74,7 +75,7 @@ export default function MyJobs() {
 
       {isLoading ? (
         <div className="flex justify-center py-24">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <LogoLoader />
         </div>
       ) : jobs?.length ? (
         <div className="space-y-4">

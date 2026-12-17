@@ -13,6 +13,7 @@ import StatusBadge from "@/components/ui/status-badge";
 import ResolveDisputeModal from "@/components/disputes/ResolveDisputeModal";
 import { ArrowLeft, Image as ImageIcon, Mic, Square, Send, ShieldCheck, Loader2, AtSign, Gavel } from "lucide-react";
 import { toast } from "sonner";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 function useVoiceRecorder(onDone) {
   const [recording, setRecording] = useState(false);
@@ -227,7 +228,7 @@ export default function DisputeChatRoom({ disputeId, onBack }) {
   if (isLoadingDispute || !dispute) {
     return (
       <div className="flex-1 flex items-center justify-center bg-muted/20">
-        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        <LogoLoader size="sm" />
       </div>
     );
   }

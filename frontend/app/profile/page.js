@@ -13,6 +13,7 @@ import { apiGet, apiPut } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import AccountStatusSettings from "@/components/account/AccountStatusSettings";
 import AvatarUpload from "@/components/profile/AvatarUpload";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -64,7 +65,7 @@ export default function ProfilePage() {
   if (!authUser || authUser.role === "musician" || isLoading) {
     return (
       <div className="flex items-center justify-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

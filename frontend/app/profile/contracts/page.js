@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import ContractRow from "@/components/dashboard/ContractRow";
-import { Loader2 } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function ProfileContracts() {
   const { data: contracts, isLoading } = useQuery({
@@ -21,7 +21,7 @@ export default function ProfileContracts() {
   if (isLoading) {
     return (
       <div className="flex justify-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

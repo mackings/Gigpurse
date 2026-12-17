@@ -18,6 +18,7 @@ import AccountStatusSettings from "@/components/account/AccountStatusSettings";
 import AvatarUpload from "@/components/profile/AvatarUpload";
 import ChipPicker from "@/components/ui/chip-picker";
 import { initials } from "@/lib/utils";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const genresList = [
   "Afrobeats", "Gospel", "R&B", "Jazz", "Classical", "Hip-Hop", "Reggae",
@@ -136,7 +137,7 @@ export default function TalentOnboarding() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/select";
 import AdvancedFilters from "@/components/admin/AdvancedFilters";
 import EngagementTable, { isAtRisk } from "@/components/admin/EngagementTable";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const emptyAdvanced = { minGigs: "", minSpent: "", atRiskOnly: false };
 
@@ -122,7 +123,7 @@ export default function AdminClients() {
 
       {isLoading ? (
         <div className="flex justify-center py-24">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <LogoLoader />
         </div>
       ) : (
         <EngagementTable

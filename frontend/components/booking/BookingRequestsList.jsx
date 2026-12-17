@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import IconBadge from "@/components/ui/icon-badge";
 import { formatMoney } from "@/lib/utils";
-import { Loader2, MessageCircle, CalendarClock, MapPin } from "lucide-react";
+import { MessageCircle, CalendarClock, MapPin } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function BookingRequestsList() {
   const { user } = useCurrentUser();
@@ -20,7 +21,7 @@ export default function BookingRequestsList() {
   if (isLoading) {
     return (
       <div className="flex justify-center py-6">
-        <Loader2 className="w-5 h-5 animate-spin text-primary" />
+        <LogoLoader size="sm" />
       </div>
     );
   }

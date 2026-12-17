@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // My Jobs (bids/bookings) now lives under the account settings hub. Kept
 // as a redirect so any existing links/bookmarks to the old URL still work.
@@ -14,7 +14,7 @@ export default function MyJobsRedirect() {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center">
-      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <LogoLoader />
     </div>
   );
 }

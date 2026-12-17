@@ -13,8 +13,9 @@ import MediaThumb from "@/components/portfolio/MediaThumb";
 import PortfolioLightbox from "@/components/portfolio/PortfolioLightbox";
 import { posterFont } from "@/lib/poster-font";
 import { formatMoney, initials, plural } from "@/lib/utils";
-import { ArrowLeft, Loader2, MapPin, MessageCircle, Music, Star } from "lucide-react";
+import { ArrowLeft, MapPin, MessageCircle, Music, Star } from "lucide-react";
 import styles from "./talent-profile.module.css";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Detects a YouTube/Vimeo URL and returns its embeddable player src; any
 // other URL (or a malformed one) falls back to a plain link in the caller.
@@ -87,7 +88,7 @@ export default function TalentProfileClient({ id }) {
           <div className={styles.copy}>
             {backButton}
             {isLoading ? (
-              <Loader2 className={`${styles.loader} animate-spin`} role="status" aria-label="Loading" />
+              <LogoLoader className={styles.loader} />
             ) : (
               <h1>Talent not found.</h1>
             )}

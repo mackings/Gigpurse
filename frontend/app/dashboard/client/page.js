@@ -9,7 +9,8 @@ import ClientJobCard from "@/components/jobs/ClientJobCard";
 import BookingRequestsList from "@/components/booking/BookingRequestsList";
 import StatCard from "@/components/dashboard/StatCard";
 import ContractRow from "@/components/dashboard/ContractRow";
-import { Loader2, Briefcase, Handshake, Star } from "lucide-react";
+import { Briefcase, Handshake, Star } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function ClientDashboard() {
   const { user } = useCurrentUser();
@@ -31,7 +32,7 @@ export default function ClientDashboard() {
   if (!user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }
@@ -69,7 +70,7 @@ export default function ClientDashboard() {
           <div className="min-w-0">
             <h2 className="font-semibold text-foreground mb-4">Your job postings</h2>
             {jobsLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <LogoLoader size="sm" />
             ) : jobs?.length ? (
               <div className="space-y-3">
                 {jobs.map((job) => (
@@ -87,7 +88,7 @@ export default function ClientDashboard() {
           <div>
             <h2 className="font-semibold text-foreground mb-4">Active contracts</h2>
             {contractsLoading ? (
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <LogoLoader size="sm" />
             ) : activeContracts.length ? (
               <div className="space-y-3 mb-8">
                 {activeContracts.map((contract) => (

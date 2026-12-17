@@ -16,6 +16,7 @@ import {
 import { Loader2, ShieldCheck, UserPlus, Ban, RotateCcw } from "lucide-react";
 import { initials } from "@/lib/utils";
 import { toast } from "sonner";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function AdminModerators() {
   const queryClient = useQueryClient();
@@ -122,7 +123,7 @@ export default function AdminModerators() {
 
       {isLoading ? (
         <div className="flex justify-center py-24">
-          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <LogoLoader />
         </div>
       ) : moderators?.length ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

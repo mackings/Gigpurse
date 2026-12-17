@@ -69,7 +69,7 @@
   color: var(--white);
 }
 .blank { min-height: 100svh; align-items: start; }
-.loader { width: 2.5rem; height: 2.5rem; margin-top: 2rem; color: var(--highlight); }
+.loader { margin-top: 2rem; color: var(--highlight); }
 .panel {
   position: absolute;
   z-index: -2;

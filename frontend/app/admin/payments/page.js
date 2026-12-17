@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import StatusBadge from "@/components/ui/status-badge";
-import { Loader2, Banknote, AlertTriangle } from "lucide-react";
+import { Banknote, AlertTriangle } from "lucide-react";
 import { formatMoney } from "@/lib/utils";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Every client payment goes through PayPetal TrustCore: the client pays into
 // escrow, and on release PayPetal sends the talent's share straight to their
@@ -98,7 +99,7 @@ export default function AdminPayments() {
 
       {isLoading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          <LogoLoader size="sm" />
         </div>
       ) : !payments?.length ? (
         <div className="text-center py-16 text-muted-foreground">

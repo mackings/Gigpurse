@@ -20,7 +20,8 @@ import JobDetailContent from "@/components/jobs/JobDetailContent";
 import IconBadge from "@/components/ui/icon-badge";
 import StatusBadge from "@/components/ui/status-badge";
 import { formatMoney } from "@/lib/utils";
-import { Loader2, Search, SlidersHorizontal, Clock3, Heart, Mail, Handshake, CalendarClock, X } from "lucide-react";
+import { Search, SlidersHorizontal, Clock3, Heart, Mail, Handshake, CalendarClock, X } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const TABS = [
   { value: "best", label: "Best matches" },
@@ -302,7 +303,7 @@ export default function JobsView() {
         <SheetContent>
           {openJobLoading || !openJobDetail ? (
             <div className="flex-1 flex items-center justify-center py-24">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              <LogoLoader />
             </div>
           ) : (
             <>

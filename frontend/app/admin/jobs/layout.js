@@ -16,7 +16,8 @@ import {
 import StatusBadge from "@/components/ui/status-badge";
 import AdvancedFilters from "@/components/admin/AdvancedFilters";
 import { cn, formatMoney } from "@/lib/utils";
-import { Loader2, Briefcase, Search, MapPin, Users } from "lucide-react";
+import { Briefcase, Search, MapPin, Users } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Mirrors components/ui/status-badge.jsx's semantic mapping (same
 // --status-* tokens) rather than its own hand-picked Tailwind literals.
@@ -161,7 +162,7 @@ export default function AdminJobsLayout({ children }) {
 
         {isLoading ? (
           <div className="flex justify-center py-24">
-            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+            <LogoLoader size="sm" />
           </div>
         ) : filtered.length ? (
           <div className="space-y-2">

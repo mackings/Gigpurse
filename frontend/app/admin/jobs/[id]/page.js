@@ -12,8 +12,9 @@ import {
   Handshake,
   Users,
   MapPin,
-  Loader2,
+  
 } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 function Section({ title, icon: Icon, children }) {
   return (
@@ -59,7 +60,7 @@ export default function AdminJobDetail() {
   if (isLoading) {
     return (
       <div className="flex justify-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

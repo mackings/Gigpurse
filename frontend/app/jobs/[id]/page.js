@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import JobDetailContent from "@/components/jobs/JobDetailContent";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function JobDetailPage() {
   const { id } = useParams();
@@ -37,7 +38,7 @@ export default function JobDetailPage() {
   if (jobLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

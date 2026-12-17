@@ -8,13 +8,14 @@ import BreakdownBars from "@/components/admin/BreakdownBars";
 import { formatMoney } from "@/lib/utils";
 import { roleCssVar } from "@/lib/role-colors";
 import {
-  Loader2,
+  
   Users,
   TrendingUp,
   Wallet,
   Lock,
   ShieldAlert,
 } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Mirrors components/ui/status-badge.jsx's semantic mapping (same
 // --status-* tokens) so a status means the same color everywhere in the
@@ -79,7 +80,7 @@ export default function AdminOverview() {
   if (isLoading) {
     return (
       <div className="flex justify-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

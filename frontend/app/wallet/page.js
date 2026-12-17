@@ -6,7 +6,8 @@ import WalletCard from "@/components/wallet/WalletCard";
 import TransactionList from "@/components/wallet/TransactionList";
 import EscrowHoldingsList from "@/components/wallet/EscrowHoldingsList";
 import { formatMoney } from "@/lib/utils";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // Tailwind's JIT scans for literal class strings, so each accent needs its
 // classes spelled out in full here rather than interpolated (`bg-${accent}-500`
@@ -107,7 +108,7 @@ export default function WalletPage() {
   if (isLoading || !user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

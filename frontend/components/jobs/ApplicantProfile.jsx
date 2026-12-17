@@ -8,7 +8,8 @@ import ReviewCard from "@/components/reviews/ReviewCard";
 import MediaThumb from "@/components/portfolio/MediaThumb";
 import PortfolioLightbox from "@/components/portfolio/PortfolioLightbox";
 import { formatMoney, initials, plural } from "@/lib/utils";
-import { ArrowLeft, ExternalLink, Loader2, MapPin, Music, Star } from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, Music, Star } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 // An applicant's profile, shown inside the applicants panel so the client
 // can look someone over and go straight back to the list, instead of leaving
@@ -40,7 +41,7 @@ export default function ApplicantProfile({ musicianId, application, onBack }) {
       <div className="space-y-6">
         {back}
         <div className="flex justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          <LogoLoader size="sm" />
         </div>
       </div>
     );

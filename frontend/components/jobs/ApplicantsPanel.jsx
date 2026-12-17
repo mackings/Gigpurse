@@ -30,6 +30,7 @@ import { payWithPopup } from "@/lib/payment-popup";
 import { hirePaymentURL, hireErrorMessage } from "@/lib/hire-payment";
 import { MapPin, Star, Pencil, XCircle, Trash2, Loader2, Lock, UserRound, FileText, BookmarkPlus, BookmarkMinus } from "lucide-react";
 import { toast } from "sonner";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const APP_LABEL = {
   accepted_pending_payment: "Picked, awaiting your payment",
@@ -509,7 +510,7 @@ export default function ApplicantsPanel({ job, open, onOpenChange }) {
               </div>
               {isLoading ? (
                 <div className="flex justify-center py-8">
-                  <Loader2 className="w-5 h-5 animate-spin text-primary" />
+                  <LogoLoader size="sm" />
                 </div>
               ) : visibleApplications?.length ? (
                 <div className="space-y-3">

@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import StatusBadge from "@/components/ui/status-badge";
 import IconBadge from "@/components/ui/icon-badge";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const STATUS_COLOR = { open: "bg-rose-500", resolved: "bg-emerald-500", closed: "bg-muted-foreground" };
 
@@ -27,7 +28,7 @@ export default function DisputesPage() {
 
         {isLoading ? (
           <div className="flex justify-center py-24">
-            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+            <LogoLoader />
           </div>
         ) : disputes?.length ? (
           <div className="space-y-3">

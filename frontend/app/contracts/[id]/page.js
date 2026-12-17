@@ -30,6 +30,7 @@ import { hireErrorMessage } from "@/lib/hire-payment";
 import { ArrowLeft, Ban, Hourglass, Loader2, Lock, MessageCircle, Plus, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { refreshScreen } from "@/lib/query-client";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 export default function ContractDetailPage() {
   const { id } = useParams();
@@ -120,7 +121,7 @@ export default function ContractDetailPage() {
   if (isLoading || !user) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <LogoLoader />
       </div>
     );
   }

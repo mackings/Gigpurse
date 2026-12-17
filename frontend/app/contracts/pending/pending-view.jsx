@@ -7,7 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import { apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { AlertTriangle, Loader2, CheckCircle2, Clock, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from "lucide-react";
+import { LogoLoader } from "@/components/ui/logo-loader";
 
 const POLL_INTERVAL_MS = 4000;
 // After this many failed checks, stop auto-polling and hand control back to
@@ -104,7 +105,7 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
             )}
           </CardHeader>
           <CardContent className="flex flex-col items-center gap-3">
-            {status === "checking" && <Loader2 className="w-6 h-6 animate-spin text-primary" />}
+            {status === "checking" && <LogoLoader size="sm" />}
 
             {status === "confirmed" && (
               <Button asChild className="w-full">
@@ -115,7 +116,7 @@ export default function PendingPaymentView({ reference: referenceProp } = {}) {
             {status === "pending" && (
               <>
                 {!autoPollingExhausted ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  <LogoLoader size="sm" />
                 ) : (
                   <Button variant="outline" onClick={() => finalizeQuery.refetch()} className="gap-1.5">
                     <RefreshCw className="w-3.5 h-3.5" />
