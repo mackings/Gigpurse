@@ -22,7 +22,7 @@ import { toast } from "sonner";
 // visibility" and "pause my account" pair of switches, not a moderation
 // tool, so applying them immediately on toggle (no separate Save step)
 // matches how the rest of the app treats this kind of setting.
-export default function AccountStatusSettings({ user }) {
+export default function AccountStatusSettings({ user, dialogClassName }) {
   const queryClient = useQueryClient();
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [saving, setSaving] = useState(null);
@@ -91,7 +91,7 @@ export default function AccountStatusSettings({ user }) {
       </div>
 
       <AlertDialog open={confirmDisable} onOpenChange={setConfirmDisable}>
-        <AlertDialogContent>
+        <AlertDialogContent className={dialogClassName}>
           <AlertDialogHeader>
             <AlertDialogTitle>Disable your account?</AlertDialogTitle>
             <AlertDialogDescription>
