@@ -239,7 +239,7 @@
 .dialog [data-slot="input"] { height: 3.125rem; }
 .dialog [data-slot="textarea"] { min-height: 9rem; }
 /* Solid, so it stays visible over a photo. */
-.dialog button[data-slot="dialog-close"] { width: 2.5rem; height: 2.5rem; background: var(--paper); color: var(--ink); }
+.dialog button[data-slot="dialog-close"] { width: 2.5rem; height: 2.5rem; border: 0; background: var(--paper); color: var(--ink); }
 .dialog [data-slot="badge"] { height: auto; padding: 0.125rem 0.5rem 0.25rem; border-radius: 0; font-size: var(--d-small); }
 .dialog.lightbox { padding: 0; }
 .dialog [data-slot="switch"] { flex: none; width: 3rem; height: 1.75rem; padding: 0.125rem; border: 2px solid var(--ink); border-radius: 0; background: transparent; cursor: pointer; }
@@ -258,6 +258,7 @@
   .options label:not(:has([data-state="checked"])):hover { background: var(--accent); color: var(--foreground); }
   .photoPicker button:hover { background: var(--ink); color: var(--ink-text); }
   .dialog button:hover { background: var(--ink); color: var(--ink-text); }
+  .dialog button[data-slot="dialog-close"]:hover { background: var(--paper); color: var(--muted-foreground); }
   .page .save:hover { background: var(--highlight); color: var(--black); }
 }
 

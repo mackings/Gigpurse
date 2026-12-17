@@ -278,7 +278,17 @@ button.sectionHead { cursor: pointer; }
 /* ---- Popups ---- */
 .popup [data-slot="button"][data-size="sm"] { height: 2.5rem; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; box-shadow: none; }
 .popup button:not([data-slot]) { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; color: #dc2626; }
-.popup :global(.rounded-lg):not([data-slot]) { border: 2px solid var(--ink); border-radius: 0; }
+/* Fields are just an underline: no box each, and no box round a milestone. */
+.popup.popup [data-slot="input"] { height: 2.75rem; padding-inline: 0; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--ink) 40%, transparent); box-shadow: none; }
+.popup.popup [data-slot="input"]:focus-visible { border-bottom-color: var(--ink); box-shadow: none; }
+.popup.popup [data-slot="input"][aria-invalid="true"] { border-bottom-color: #dc2626; }
+/* Room for the naira sign. */
+.popup.popup span + [data-slot="input"][inputmode="numeric"] { margin-top: 0; padding-left: 1.125rem; }
+/* So the browser draws a light calendar and clock icon. */
+:global(.dark) .popup :is([type="date"], [type="time"]) { color-scheme: dark; }
+.popup span:has(+ [data-slot="input"][inputmode="numeric"]) { left: 0; }
+.popup [data-row] { display: grid; gap: 0.5rem; }
+.popup [data-row] + [data-row] { margin-top: 1.25rem; }
 .popup [data-slot="checkbox"] { flex: none; width: 1.375rem; height: 1.375rem; border: 2px solid var(--ink); border-radius: 0; }
 .rules { display: grid; gap: 0.625rem; padding-left: 1.125rem; list-style: square; }
 .rules li::marker { color: var(--here); }

@@ -5,7 +5,7 @@ import { apiPost } from "@/lib/api";
 import { usePricing } from "@/hooks/use-pricing";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
-import MoneyTimeline, { milestoneTimeline } from "@/components/payments/MoneyTimeline";
+import { milestoneTimeline } from "@/components/payments/MoneyTimeline";
 import StepTrack from "@/components/payments/StepTrack";
 import lists from "@/app/profile/tabs.module.css";
 import {
@@ -52,7 +52,7 @@ const STAGE_TONE = {
 };
 
 // The stages of a payment, in the order they're released.
-function StageList({ milestone, poster }) {
+function StageList({ milestone }) {
   return (
     <ol data-stages="" className="rounded-xl border border-border divide-y divide-border">
       {milestone.stages.map((s, i) => (
@@ -61,8 +61,8 @@ function StageList({ milestone, poster }) {
             <span className="w-5 h-5 rounded-full bg-muted text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums">{i + 1}</span>
             <span className="text-sm text-foreground break-words min-w-0">{s.title}</span>
           </div>
-          <div className={cn("flex items-center gap-2 shrink-0", poster && lists.tags)}>
-            {s.status && <span className={cn("text-[11px] font-medium rounded-full px-2 py-0.5", STAGE_TONE[s.status] || STAGE_TONE.held, poster && "rounded-none")}>{STAGE_LABEL[s.status] || s.status}</span>}
+          <div className={cn("flex items-center gap-2 shrink-0", lists.tags)}>
+            {s.status && <span className={cn("text-[11px] font-medium px-2 py-0.5", STAGE_TONE[s.status] || STAGE_TONE.held)}>{STAGE_LABEL[s.status] || s.status}</span>}
             <span className="text-sm font-semibold text-foreground tabular-nums">{formatMoney(s.amount)}</span>
           </div>
         </li>
@@ -133,8 +133,8 @@ function moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, cli
   }
 }
 
-// `poster` gives the cards the redesigned pages' look (the page styles the
-// rest), and `dialogClassName` does the same for the popups they open.
+// The page styles the cards (see `.cards` in components/chat/chat.module.css);
+// `dialogClassName` does the same for the popups they open.
 export default function MilestoneList({
   milestones,
   role,
@@ -148,7 +148,6 @@ export default function MilestoneList({
   onCancel,
   onRequestRelease,
   onRefresh,
-  poster = false,
   dialogClassName,
 }) {
   // Tracks "<milestoneId>:<action>" for whichever single button is mid-request,
@@ -225,13 +224,13 @@ export default function MilestoneList({
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-foreground truncate">{m.title}</h3>
                   {isHire && (
-                    <span className={cn("text-[11px] font-medium rounded-full bg-primary/10 text-primary px-2 py-0.5", poster && "rounded-none")}>
+                    <span className="text-[11px] font-medium bg-primary/10 text-primary px-2 py-0.5">
                       {m.status === "accepted" ? "Confirms the hire" : "Hire payment"}
                     </span>
                   )}
                 </div>
-                <div className={cn("flex items-center gap-2 flex-wrap mt-1", poster && lists.tags)}>
-                  <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} className={cn("normal-case", poster && "rounded-none")} />
+                <div className={cn("flex items-center gap-2 flex-wrap mt-1", lists.tags)}>
+                  <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} className="normal-case rounded-none" />
                   {m.due_date && <span className="text-xs text-muted-foreground">Due {new Date(m.due_date).toLocaleDateString()}</span>}
                 </div>
               </div>
@@ -241,9 +240,9 @@ export default function MilestoneList({
               </div>
             </header>
 
-            {poster ? <StepTrack steps={timeline.steps} done={timeline.done} mode={timeline.mode} /> : <MoneyTimeline {...timeline} />}
+            <StepTrack steps={timeline.steps} done={timeline.done} mode={timeline.mode} />
 
-            {m.stages?.length > 0 && <StageList milestone={m} poster={poster} />}
+            {m.stages?.length > 0 && <StageList milestone={m} />}
 
             <p className="text-sm text-muted-foreground leading-relaxed">
               {moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, clientRate })}

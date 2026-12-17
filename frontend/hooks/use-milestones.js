@@ -75,6 +75,7 @@ export function useMilestones(contractId) {
 
   return {
     milestones: query.data || [],
+    query,
     isLoading: query.isLoading,
     propose,
     accept,

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useMilestones } from "@/hooks/use-milestones";
-import { Button } from "@/components/ui/button";
+import { useUserInfo } from "@/hooks/use-user-info";
+import JobLoadError from "@/components/jobs/JobLoadError";
 import StatusBadge from "@/components/ui/status-badge";
 import {
   AlertDialog,
@@ -27,16 +28,44 @@ import ReviewFormModal from "@/components/reviews/ReviewFormModal";
 import { formatMoney } from "@/lib/utils";
 import { payWithPopup } from "@/lib/payment-popup";
 import { hireErrorMessage } from "@/lib/hire-payment";
-import { ArrowLeft, Ban, Hourglass, Loader2, Lock, MessageCircle, Plus, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { refreshScreen } from "@/lib/query-client";
 import { LogoLoader } from "@/components/ui/logo-loader";
+import { posterFont } from "@/lib/poster-font";
+import { popupClassName } from "@/components/chat/popup";
+import account from "@/components/account/account.module.css";
+import cards from "@/components/chat/chat.module.css";
+import lists from "@/app/profile/tabs.module.css";
+import styles from "./contract.module.css";
+
+function Page({ title, subtitle, back, children }) {
+  return (
+    <div className={`${account.page} ${posterFont.className}`}>
+      <section className={`${account.hero} ${styles.hero}`}>
+        <div className={account.art} aria-hidden="true">
+          <span className={`${account.mark} ${styles.mark}`} />
+        </div>
+        <Link href={back.href} className={account.back}>
+          <ArrowLeft aria-hidden="true" />
+          {back.label}
+        </Link>
+        <div className={`${account.intro} ${styles.intro}`}>
+          <h1>{title}</h1>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+      </section>
+      {children}
+    </div>
+  );
+}
 
 export default function ContractDetailPage() {
   const { id } = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { user } = useCurrentUser();
+  const pathname = usePathname();
+  const { user, isLoading: userLoading, signedOut, refetch: refetchUser } = useCurrentUser();
   const queryClient = useQueryClient();
   const [isCompleting, setIsCompleting] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
@@ -57,14 +86,21 @@ export default function ContractDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { data: contracts, isLoading } = useQuery({
+  // A refused session goes to the login page rather than an error.
+  useEffect(() => {
+    if (signedOut) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [signedOut, router, pathname]);
+
+  const contractQuery = useQuery({
     queryKey: ["contracts", "detail", id],
     queryFn: () => apiGet(`/contracts?id=${id}`),
     enabled: !!id,
   });
-  const contract = Array.isArray(contracts) ? contracts[0] : contracts;
+  const contract = Array.isArray(contractQuery.data) ? contractQuery.data[0] : contractQuery.data;
+  const counterpartId = contract && user && (user.id === contract.client_id ? contract.musician_id : contract.client_id);
+  const counterpart = useUserInfo(counterpartId);
 
-  const { milestones, propose, accept, reject, withdraw, counter, fund, release, cancel, requestRelease, refresh } = useMilestones(id);
+  const { milestones, query: milestonesQuery, propose, accept, reject, withdraw, counter, fund, release, cancel, requestRelease, refresh } = useMilestones(id);
 
   // Completing a contract doesn't move money, so it waits until nothing paid
   // is still held in escrow (the backend enforces the same rule).
@@ -118,69 +154,83 @@ export default function ContractDetailPage() {
     }
   }
 
-  if (isLoading || !user) {
+  if (!contract || !user) {
+    const waiting = userLoading || signedOut || contractQuery.isLoading;
+    // Refused or gone, as opposed to not reaching the server.
+    const notFound = !!user && (contractQuery.isSuccess || [403, 404].includes(contractQuery.error?.status));
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <LogoLoader />
-      </div>
+      <Page
+        title="Contract"
+        back={user?.role === "musician" ? { href: "/profile/contracts", label: "Back to contracts" } : { href: "/dashboard/client", label: "Back to dashboard" }}
+      >
+        <div className={account.body}>
+          {waiting ? (
+            <div className={account.loading}>
+              <LogoLoader />
+            </div>
+          ) : notFound ? (
+            <JobLoadError title="Contract not found">It may have been removed, or it belongs to another account.</JobLoadError>
+          ) : (
+            <JobLoadError
+              title="This contract didn't load"
+              onRetry={() => (user ? contractQuery.refetch() : refetchUser())}
+              retrying={contractQuery.isFetching}
+            >
+              Check your connection, then try again.
+            </JobLoadError>
+          )}
+        </div>
+      </Page>
     );
   }
 
-  if (!contract) {
-    return <div className="min-h-screen bg-background flex items-center justify-center text-muted-foreground">Contract not found.</div>;
-  }
-
   const role = user.id === contract.client_id ? "client" : "musician";
-  const backHref = role === "client" ? "/dashboard/client" : "/profile/contracts";
-  const counterpartId = role === "client" ? contract.musician_id : contract.client_id;
+  const isActive = contract.status === "active";
 
   return (
-    <div className="min-h-screen bg-background py-12 px-4">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="w-4 h-4" />
-          {role === "client" ? "Back to dashboard" : "Back to contracts"}
-        </Link>
-
-        <div className="bg-card rounded-2xl border border-border p-6">
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-foreground">{contract.title || "Contract"}</h1>
-                <StatusBadge status={contract.status} />
-              </div>
-              <p className="text-muted-foreground text-sm mt-1">
-                {contract.description || (contract.source === "direct_hire" ? "Direct hire" : "Job-sourced contract")}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="text-2xl font-bold text-foreground tabular-nums">{formatMoney(contract.price)}</p>
-              <p className="text-xs text-muted-foreground">Total contract value</p>
-            </div>
+    <Page
+      title={contract.title || "Contract"}
+      subtitle={counterpart?.name && `With ${counterpart.name}`}
+      back={role === "client" ? { href: "/dashboard/client", label: "Back to dashboard" } : { href: "/profile/contracts", label: "Back to contracts" }}
+    >
+      <div className={styles.body}>
+        <section className={`${cards.card} ${styles.details}`} aria-label="Contract details">
+          <div className={lists.tags}>
+            <StatusBadge status={contract.status} className="rounded-none" />
           </div>
+          <div>
+            <p className={styles.total}>{formatMoney(contract.price)}</p>
+            <p className={styles.label}>Total contract value</p>
+          </div>
+          <p>{contract.source === "direct_hire" ? "Direct hire" : "Job-sourced contract"}</p>
 
-          <div className="flex flex-wrap gap-2 mt-6">
-            <Link href={`/messages?with=${counterpartId}&contract=${contract.id}`}>
-              <Button size="sm" variant="outline" className="gap-1.5">
-                <MessageCircle className="w-3.5 h-3.5" />
-                Message
-              </Button>
+          <div className={cards.buttons}>
+            <Link href={`/messages?with=${counterpartId}&contract=${contract.id}`} className={cards.link}>
+              Message
             </Link>
-            {role === "client" && contract.status === "active" && !unpaidHire && (
-              <Button size="sm" disabled={isCompleting || !!heldMilestone} onClick={handleComplete} className="gap-1.5">
-                {isCompleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            {role === "client" && isActive && !unpaidHire && (
+              <button type="button" disabled={isCompleting || !!heldMilestone || milestonesQuery.data === undefined} onClick={handleComplete}>
+                {isCompleting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 Mark complete
-              </Button>
+              </button>
             )}
-            {contract.status === "active" && (
+            {contract.status === "completed" && (
+              <ReviewFormModal
+                contractId={contract.id}
+                subjectLabel={role === "client" ? "the Talent" : "the client"}
+                dialogClassName={popupClassName}
+                starsClassName={styles.stars}
+                trigger={<button type="button">Leave a review</button>}
+              />
+            )}
+            {isActive && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={isEnding} className="gap-1.5 text-muted-foreground hover:text-destructive">
-                    <Ban className="w-3.5 h-3.5" />
+                  <button type="button" data-variant="outline" disabled={isEnding}>
                     {unpaidHire ? "Cancel hire" : "End contract"}
-                  </Button>
+                  </button>
                 </AlertDialogTrigger>
-                <AlertDialogContent>
+                <AlertDialogContent className={popupClassName}>
                   <AlertDialogHeader>
                     <AlertDialogTitle>{unpaidHire ? "Cancel this hire?" : "End this contract?"}</AlertDialogTitle>
                     <AlertDialogDescription>
@@ -191,35 +241,27 @@ export default function ContractDetailPage() {
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Never mind</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleEndContract} className="gap-1.5">
-                      {unpaidHire ? "Cancel hire" : "End contract"}
-                    </AlertDialogAction>
+                    <AlertDialogAction onClick={handleEndContract}>{unpaidHire ? "Cancel hire" : "End contract"}</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {contract.status === "completed" && (
-              <ReviewFormModal
+            {!unpaidHire && (
+              <DisputeModal
                 contractId={contract.id}
-                subjectLabel={role === "client" ? "the Talent" : "the client"}
-                trigger={<Button size="sm" variant="outline">Leave a review</Button>}
+                dialogClassName={popupClassName}
+                onOpened={() => queryClient.invalidateQueries({ queryKey: ["milestones", id] })}
+                trigger={
+                  <button type="button" data-variant="outline">
+                    Open dispute
+                  </button>
+                }
               />
             )}
-{!unpaidHire && (
-            <DisputeModal
-              contractId={contract.id}
-              onOpened={() => queryClient.invalidateQueries({ queryKey: ["milestones", id] })}
-              trigger={
-                <Button size="sm" variant="outline" className="gap-1.5">
-                  <ShieldAlert className="w-3.5 h-3.5" />
-                  Open dispute
-                </Button>
-              }
-            />
-            )}
           </div>
-          {role === "client" && contract.status === "active" && heldMilestone && (
-            <p className="text-xs text-muted-foreground mt-3">
+
+          {role === "client" && isActive && heldMilestone && (
+            <p className={styles.label}>
               {["releasing", "refunding"].includes(heldMilestone.status) ? (
                 <>You can mark this contract complete once the money for &apos;{heldMilestone.title}&apos; has arrived.</>
               ) : (
@@ -230,69 +272,89 @@ export default function ContractDetailPage() {
               )}
             </p>
           )}
-        </div>
+        </section>
 
-        {unpaidHire && contract.status === "active" && (
-          <div className="rounded-2xl border border-primary/40 bg-primary/5 p-5 flex items-start gap-4 flex-wrap">
-            <span className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
-              {role === "client" ? <Lock className="w-5 h-5" /> : <Hourglass className="w-5 h-5" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-foreground">
-                {role === "client" ? "Pay to confirm this hire" : "Waiting for the client to pay"}
-              </p>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                {role === "client"
-                  ? `The talent starts once ${formatMoney(unpaidHire.amount)} is in escrow. It stays there until you release it, and you can cancel the hire any time before paying.`
-                  : "Don't start work yet. We'll tell you as soon as the client's payment is in escrow."}
-              </p>
-            </div>
-            {role === "client" && (
-              <Button onClick={handlePayHire} disabled={isPaying} className="gap-1.5 shrink-0">
-                {isPaying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-                Pay now
-              </Button>
-            )}
-          </div>
-        )}
+        <div className={styles.main}>
+          {unpaidHire && isActive && (
+            <section className={styles.notice}>
+              <div>
+                <h2>{role === "client" ? "Pay to confirm this hire" : "Waiting for the client to pay"}</h2>
+                <p>
+                  {role === "client"
+                    ? `The talent starts once ${formatMoney(unpaidHire.amount)} is in escrow. It stays there until you release it, and you can cancel the hire any time before paying.`
+                    : "Don't start work yet. We'll tell you as soon as the client's payment is in escrow."}
+                </p>
+              </div>
+              {role === "client" && (
+                <button type="button" className={styles.button} onClick={handlePayHire} disabled={isPaying}>
+                  {isPaying && <Loader2 className="animate-spin" aria-hidden="true" />}
+                  Pay now
+                </button>
+              )}
+            </section>
+          )}
 
-        <div className="bg-card rounded-2xl border border-border p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-foreground">Milestones</h2>
-            {role === "client" && (
-              <CreateMilestonesModal
-                trigger={
-                  <Button size="sm" variant="outline" className="gap-1.5">
-                    <Plus className="w-3.5 h-3.5" />
-                    Add milestone
-                  </Button>
-                }
-                onCreate={propose}
-                defaultOpen={shouldAutoProposeMilestone}
-              />
+          <section className={styles.section}>
+            <header>
+              <h2>Milestones</h2>
+              {role === "client" && (
+                <CreateMilestonesModal
+                  dialogClassName={popupClassName}
+                  trigger={
+                    <button type="button" className={styles.button}>
+                      <Plus aria-hidden="true" />
+                      Add milestone
+                    </button>
+                  }
+                  onCreate={propose}
+                  defaultOpen={shouldAutoProposeMilestone}
+                />
+              )}
+            </header>
+            {milestonesQuery.isLoading ? (
+              <div className={account.loading}>
+                <LogoLoader size="sm" />
+              </div>
+            ) : milestonesQuery.isError && !milestonesQuery.data ? (
+              <JobLoadError title="The payments didn't load" onRetry={milestonesQuery.refetch} retrying={milestonesQuery.isFetching}>
+                Check your connection, then try again.
+              </JobLoadError>
+            ) : (
+              <div className={`${cards.cards} ${styles.payments}`}>
+                <MilestoneList
+                  milestones={milestones}
+                  role={role}
+                  currentUserId={user.id}
+                  onAccept={accept}
+                  onReject={reject}
+                  onWithdraw={withdraw}
+                  onCounter={counter}
+                  onFund={fund}
+                  onRelease={release}
+                  onCancel={cancel}
+                  onRequestRelease={requestRelease}
+                  onRefresh={refresh}
+                  dialogClassName={popupClassName}
+                />
+              </div>
             )}
-          </div>
-          <MilestoneList
-            milestones={milestones}
-            role={role}
-            currentUserId={user.id}
-            onAccept={accept}
-            onReject={reject}
-            onWithdraw={withdraw}
-            onCounter={counter}
-            onFund={fund}
-            onRelease={release}
-            onCancel={cancel}
-            onRequestRelease={requestRelease}
-            onRefresh={refresh}
-          />
-          <p className="text-xs text-muted-foreground mt-4">
-            {role === "client"
-              ? "Add a milestone for more work: the talent accepts, declines or counters it, then you pay it into escrow and release it when that work is done."
-              : "The client proposes each extra milestone. You can accept, decline or counter it. Money is only released to your bank by the client, or by a moderator in a dispute."}
-          </p>
+            <p className={styles.note}>
+              {role === "client"
+                ? "Add a milestone for more work: the talent accepts, declines or counters it, then you pay it into escrow and release it when that work is done."
+                : "The client proposes each extra milestone. You can accept, decline or counter it. Money is only released to your bank by the client, or by a moderator in a dispute."}
+            </p>
+          </section>
+
+          {contract.description && (
+            <section className={styles.section}>
+              <header>
+                <h2>About this contract</h2>
+              </header>
+              <p className={styles.about}>{contract.description}</p>
+            </section>
+          )}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }

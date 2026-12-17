@@ -56,7 +56,6 @@ function MilestonePanel({ contractId, contractIds }) {
       {expanded && (
         <div className={styles.cards}>
           <MilestoneList
-            poster
             dialogClassName={popupClassName}
             milestones={milestones}
             role={role}
@@ -271,7 +270,6 @@ export default function ChatWindow({ otherUserId, contractId, contractIds, booki
                     msg.milestone_id && contractIds?.includes(msg.contract_id) && milestones.some((m) => m.id === msg.milestone_id) ? (
                       <div className={`${styles.cards} ${styles.inline}`} data-offer={offers.some((m) => m.id === msg.milestone_id) ? msg.milestone_id : undefined}>
                         <MilestoneList
-                          poster
                           dialogClassName={popupClassName}
                           milestones={milestones.filter((m) => m.id === msg.milestone_id)}
                           role={role}

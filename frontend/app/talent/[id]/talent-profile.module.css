@@ -249,7 +249,7 @@
 .dialog [data-slot="button"] { border-radius: 0; }
 /* Solid, so it stays visible over a photo. */
 .dialog [data-slot="dialog-close"] { background: var(--popover); }
-.dialog [data-slot="dialog-close"]:hover { background: var(--paper-ink); color: var(--paper); }
+.dialog [data-slot="dialog-close"]:hover { background: var(--popover); color: var(--muted-foreground); }
 .dialog [data-slot="badge"] { border-radius: 0; background: var(--badge); color: var(--black); }
 .dialog button[type="submit"] { width: 100%; height: 3.5rem; border: 3px solid var(--paper-ink); background: transparent; color: var(--popover-foreground); font-size: var(--d-subtitle); font-stretch: 85%; transition: background-color 200ms ease, color 200ms ease; }
 .dialog button[type="submit"]:active { background: var(--paper-ink); color: var(--paper); }

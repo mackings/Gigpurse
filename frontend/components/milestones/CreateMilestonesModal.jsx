@@ -83,7 +83,7 @@ export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen =
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
             {rows.map((row, idx) => (
-              <div key={idx} className="p-3 rounded-lg border border-border space-y-2">
+              <div key={idx} data-row="">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs text-muted-foreground">Milestone {idx + 1}</Label>
                   {rows.length > 1 && (
@@ -92,14 +92,15 @@ export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen =
                     </button>
                   )}
                 </div>
-                <Input placeholder="Title (e.g. Rehearsal complete)" value={row.title} onChange={(e) => updateRow(idx, { title: e.target.value })} />
-                <div className="grid grid-cols-2 gap-2">
-                  <CurrencyInput placeholder="Amount (₦)" value={row.amount} onChange={(v) => updateRow(idx, { amount: v })} />
-                  <Input type="date" value={row.due_date} onChange={(e) => updateRow(idx, { due_date: e.target.value })} />
+                <Input aria-label="Title" placeholder="Title (e.g. Rehearsal complete)" value={row.title} onChange={(e) => updateRow(idx, { title: e.target.value })} />
+                <div className="grid grid-cols-2 gap-4">
+                  <CurrencyInput aria-label="Amount in naira" placeholder="Amount (₦)" value={row.amount} onChange={(v) => updateRow(idx, { amount: v })} />
+                  <Input aria-label="Due date" type="date" value={row.due_date} onChange={(e) => updateRow(idx, { due_date: e.target.value })} />
                 </div>
                 <div>
                   <Label className="text-xs text-muted-foreground">Time (optional)</Label>
                   <Input
+                    aria-label="Time (optional)"
                     type="time"
                     value={row.due_time}
                     disabled={!row.due_date}
