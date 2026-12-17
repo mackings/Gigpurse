@@ -10,7 +10,7 @@
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 3vw, 3rem);
-  --word: min(3.5vw, 3.5rem); /* Organization, the longest, has to fit a third */
+  --word: min(7vw, 7rem); /* Organization, the longest, has to fit a third */
 
   --hire-bg: var(--pale);
   --hire-ink: var(--teal);
