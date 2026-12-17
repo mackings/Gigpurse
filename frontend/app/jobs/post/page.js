@@ -1,40 +1,92 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { usePathname, useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import CurrencyInput from "@/components/ui/currency-input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import AddPayoutAccountSheet from "@/components/wallet/AddPayoutAccountSheet";
+import AddPayoutAccountModal from "@/components/wallet/AddPayoutAccountModal";
+import StepTrack from "@/components/payments/StepTrack";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { formatMoney, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
-import MoneyTimeline from "@/components/payments/MoneyTimeline";
-import { Loader2, X, Landmark, AlertCircle, CheckCircle2 } from "lucide-react";
+import { posterFont } from "@/lib/poster-font";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiPost } from "@/lib/api";
+import account from "@/components/account/account.module.css";
+import styles from "./post.module.css";
+
+function Page({ title, intro, children }) {
+  return (
+    <div className={`${account.page} ${posterFont.className}`}>
+      <section className={`${account.hero} ${styles.hero}`}>
+        <div className={account.art} aria-hidden="true">
+          <span className={`${account.mark} ${styles.mark}`} />
+        </div>
+        <div className={`${account.intro} ${styles.intro}`}>
+          <h1>{title}</h1>
+          <p>{intro}</p>
+        </div>
+      </section>
+      <div className={styles.body}>{children}</div>
+    </div>
+  );
+}
+
+function Part({ title, about, children }) {
+  return (
+    <section className={`${account.step} ${styles.part}`}>
+      <div className={account.heading}>
+        <h2>{title}</h2>
+        <p className={styles.about}>{about}</p>
+      </div>
+      <div className={account.fields}>{children}</div>
+    </section>
+  );
+}
+
+// One answer from a short list ({value: label}), every choice on show.
+function Choice({ name, legend, options, value, onChange }) {
+  return (
+    <fieldset>
+      <legend className={styles.choiceName}>{legend}</legend>
+      <div className={styles.choices}>
+        {Object.entries(options).map(([v, label]) => (
+          <label key={v}>
+            <input type="radio" name={name} value={v} checked={value === v} onChange={() => onChange(v)} />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function PostJob() {
   const router = useRouter();
-  const { user, refetch: refetchUser } = useCurrentUser();
+  const pathname = usePathname();
+  const { user, signedOut, refetch: refetchUser } = useCurrentUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [postedJob, setPostedJob] = useState(null);
   const [skillInput, setSkillInput] = useState("");
-  const [payoutSheetOpen, setPayoutSheetOpen] = useState(false);
+  const [payoutOpen, setPayoutOpen] = useState(false);
   const hasPayoutAccount = !!user?.payout_account;
   const hasAutoPrompted = useRef(false);
+
+  // A refused session goes to the login page rather than an error.
+  useEffect(() => {
+    if (signedOut) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [signedOut, router, pathname]);
 
   // Detect the missing payout account up front — before the user fills out
   // the whole form and gets surprised by it on submit — and prompt once per
   // visit. A manual "Add payout account" banner stays visible afterward in
-  // case they dismiss the sheet without adding one.
+  // case they dismiss the popup without adding one.
   useEffect(() => {
     if (user && !hasPayoutAccount && !hasAutoPrompted.current) {
       hasAutoPrompted.current = true;
-      setPayoutSheetOpen(true);
+      setPayoutOpen(true);
     }
   }, [user, hasPayoutAccount]);
   const [form, setForm] = useState({
@@ -69,12 +121,13 @@ export default function PostJob() {
       const job = await apiPost("/jobs", { ...form, budget: parseFloat(form.budget) || 0 });
       toast.success("Your gig is live.");
       setPostedJob(job);
+      window.scrollTo(0, 0);
     } catch (err) {
       if (err.code === "payment_required") {
         toast.error("You have a dispute settlement waiting to be paid — check your contracts and fund it before posting a new gig.");
       } else if (err.code === "payout_account_required") {
         toast.error("Add a payout account before posting a gig — it's what any future dispute refund would be paid back to.");
-        setPayoutSheetOpen(true);
+        setPayoutOpen(true);
       } else {
         toast.error(err.message);
       }
@@ -83,236 +136,134 @@ export default function PostJob() {
     }
   }
 
+  const set = (field) => (value) => setForm((f) => ({ ...f, [field]: value }));
+  const typed = (field) => ({ id: field, value: form[field], onChange: (e) => set(field)(e.target.value) });
+
   if (postedJob) {
     return (
-      <div className="min-h-screen bg-background py-12 px-4">
-        <div className="max-w-xl mx-auto">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-2xl flex items-center gap-2">
-                <CheckCircle2 className="w-6 h-6 text-status-success" />
-                Your gig is live
-              </CardTitle>
-              <CardDescription>Musicians who match it are being told now. Nothing is paid until you hire someone.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="rounded-xl border border-border p-4 flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="font-semibold text-foreground truncate">{postedJob.title}</p>
-                  <p className="text-sm text-muted-foreground mt-1">{postedJob.location}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-lg font-bold text-foreground tabular-nums">{formatMoney(postedJob.budget)}</p>
-                  <p className="text-[11px] text-muted-foreground">budget</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <p className="text-sm font-medium text-foreground">What happens next</p>
-                <MoneyTimeline steps={["Posted", "Hired", "Paid", "Done"]} done={1} />
-                <ul className="text-sm text-muted-foreground space-y-1.5 list-disc pl-5">
-                  <li>Musicians apply with their price.</li>
-                  <li>You pick one and pay their price into escrow. That confirms the hire.</li>
-                  <li>When the work is done, you release the money to their bank with a code we email you.</li>
-                </ul>
-              </div>
-
-              <Button className="w-full" onClick={() => router.push("/dashboard/client")}>
-                Go to my gigs
-              </Button>
-            </CardContent>
-          </Card>
+      <Page title="Your gig is live" intro="Musicians who match it are being told now. Nothing is paid until you hire someone.">
+        <div className={styles.live}>
+          <article className={styles.gig}>
+            <div>
+              <h2>{postedJob.title}</h2>
+              <p>{postedJob.location}</p>
+            </div>
+            <div>
+              <p className={styles.price}>{formatMoney(postedJob.budget)}</p>
+              <p>Budget</p>
+            </div>
+          </article>
+          <section className={styles.next}>
+            <h2>What happens next</h2>
+            <StepTrack steps={["Posted", "Hired", "Paid", "Done"]} done={1} label="Gig progress" />
+            <ul>
+              <li>Musicians apply with their price.</li>
+              <li>You pick one and pay their price into escrow. That confirms the hire.</li>
+              <li>When the work is done, you release the money to their bank with a code we email you.</li>
+            </ul>
+          </section>
+          <button type="button" className={styles.button} onClick={() => router.push("/dashboard/client")}>
+            Go to my gigs
+          </button>
         </div>
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background py-12 px-4">
-      <div className="max-w-xl mx-auto">
-        {!hasPayoutAccount && (
-          <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-status-warning/30 bg-status-warning/10 px-4 py-3 mb-5">
-            <div className="flex items-center gap-2.5 text-sm text-foreground">
-              <AlertCircle className="w-4 h-4 text-status-warning shrink-0" />
-              Add a payout account before posting — it&apos;s where a dispute refund would be paid back to.
-            </div>
-            <Button type="button" size="sm" variant="outline" className="gap-1.5 shrink-0" onClick={() => setPayoutSheetOpen(true)}>
-              <Landmark className="w-3.5 h-3.5" />
-              Add payout account
-            </Button>
+    <Page title="Post a gig" intro="Tell Talent what you need for your event.">
+      {/* Only once we know: saying it while the account loads would be wrong for most people. */}
+      {user && !hasPayoutAccount && (
+        <section className={styles.notice}>
+          <div>
+            <h2>Add a payout account before posting</h2>
+            <p>It&apos;s where a dispute refund would be paid back to.</p>
           </div>
-        )}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Post a gig</CardTitle>
-            <CardDescription>Tell Talent what you need for your event.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Label htmlFor="title">Title</Label>
-                <Input
-                  id="title"
-                  required
-                  placeholder="Afrobeats guitarist for wedding reception"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="mt-1.5"
-                />
-              </div>
-              <div>
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  required
-                  placeholder="Describe the event, date, and what you're looking for..."
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="mt-1.5 min-h-[120px]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="instrument">Instrument</Label>
-                  <Input
-                    id="instrument"
-                    required
-                    placeholder="Guitar"
-                    value={form.instrument}
-                    onChange={(e) => setForm({ ...form, instrument: e.target.value })}
-                    className="mt-1.5"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="genre">Genre</Label>
-                  <Input
-                    id="genre"
-                    required
-                    placeholder="Afrobeats"
-                    value={form.genre}
-                    onChange={(e) => setForm({ ...form, genre: e.target.value })}
-                    className="mt-1.5"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="location">Location</Label>
-                  <Input
-                    id="location"
-                    required
-                    placeholder="Lagos"
-                    value={form.location}
-                    onChange={(e) => setForm({ ...form, location: e.target.value })}
-                    className="mt-1.5"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="budget">Budget (₦)</Label>
-                  <CurrencyInput
-                    id="budget"
-                    required
-                    value={form.budget}
-                    onChange={(v) => setForm({ ...form, budget: v })}
-                    className="mt-1.5"
-                  />
-                </div>
-              </div>
+          <button type="button" className={styles.button} onClick={() => setPayoutOpen(true)}>
+            Add payout account
+          </button>
+        </section>
+      )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label>Experience level</Label>
-                  <Select value={form.experience_level} onValueChange={(v) => setForm({ ...form, experience_level: v })}>
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(JOB_EXPERIENCE_LABELS).map(([v, label]) => (
-                        <SelectItem key={v} value={v}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Duration</Label>
-                  <Select value={form.duration} onValueChange={(v) => setForm({ ...form, duration: v })}>
-                    <SelectTrigger className="mt-1.5">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.entries(JOB_DURATION_LABELS).map(([v, label]) => (
-                        <SelectItem key={v} value={v}>
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+      <form onSubmit={handleSubmit} className={styles.form}>
+        <Part title="The gig" about="A clear title and a few details get better applications.">
+          <div className={account.field}>
+            <Label htmlFor="title">Title</Label>
+            <Input {...typed("title")} required placeholder="Afrobeats guitarist for wedding reception" />
+          </div>
+          <div className={account.field}>
+            <Label htmlFor="description">Description</Label>
+            <Textarea {...typed("description")} required placeholder="Describe the event, date, and what you're looking for..." />
+          </div>
+        </Part>
+
+        <Part title="Who you need" about="We tell musicians who match.">
+          <div className={account.pair}>
+            <div className={account.field}>
+              <Label htmlFor="instrument">Instrument</Label>
+              <Input {...typed("instrument")} required placeholder="Guitar" />
+            </div>
+            <div className={account.field}>
+              <Label htmlFor="genre">Genre</Label>
+              <Input {...typed("genre")} required placeholder="Afrobeats" />
+            </div>
+          </div>
+          <Choice name="experience_level" legend="Experience level" options={JOB_EXPERIENCE_LABELS} value={form.experience_level} onChange={set("experience_level")} />
+          <div className={account.field}>
+            <Label htmlFor="skills">Skills (optional)</Label>
+            <div className={styles.adder}>
+              <Input
+                id="skills"
+                placeholder="e.g. Sight-reading"
+                enterKeyHint="done"
+                value={skillInput}
+                onChange={(e) => setSkillInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSkill();
+                  }
+                }}
+              />
+              <button type="button" className={styles.button} onClick={addSkill}>
+                Add
+              </button>
+            </div>
+            {form.skills.length > 0 && (
+              <div className={styles.skills}>
+                {form.skills.map((s) => (
+                  <button key={s} type="button" onClick={() => removeSkill(s)} aria-label={`Remove ${s}`}>
+                    <span>{s}</span>
+                    <X aria-hidden="true" />
+                  </button>
+                ))}
               </div>
+            )}
+          </div>
+        </Part>
 
-              <div>
-                <Label>Project type</Label>
-                <Select value={form.project_type} onValueChange={(v) => setForm({ ...form, project_type: v })}>
-                  <SelectTrigger className="mt-1.5">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(JOB_PROJECT_TYPE_LABELS).map(([v, label]) => (
-                      <SelectItem key={v} value={v}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+        <Part title="The details" about="Where it is, how long it runs and what you can spend.">
+          <div className={account.pair}>
+            <div className={account.field}>
+              <Label htmlFor="location">Location</Label>
+              <Input {...typed("location")} required placeholder="Lagos" />
+            </div>
+            <div className={account.field}>
+              <Label htmlFor="budget">Budget (₦)</Label>
+              <CurrencyInput id="budget" required value={form.budget} onChange={set("budget")} />
+            </div>
+          </div>
+          <Choice name="duration" legend="Duration" options={JOB_DURATION_LABELS} value={form.duration} onChange={set("duration")} />
+          <Choice name="project_type" legend="Project type" options={JOB_PROJECT_TYPE_LABELS} value={form.project_type} onChange={set("project_type")} />
+        </Part>
 
-              <div>
-                <Label htmlFor="skills">Skills (optional)</Label>
-                <div className="flex gap-2 mt-1.5">
-                  <Input
-                    id="skills"
-                    placeholder="e.g. Sight-reading — press Enter to add"
-                    value={skillInput}
-                    onChange={(e) => setSkillInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        addSkill();
-                      }
-                    }}
-                  />
-                  <Button type="button" variant="outline" onClick={addSkill}>
-                    Add
-                  </Button>
-                </div>
-                {form.skills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {form.skills.map((s) => (
-                      <span
-                        key={s}
-                        className="flex items-center gap-1 text-xs font-medium bg-muted text-foreground rounded-full pl-2.5 pr-1.5 py-1"
-                      >
-                        {s}
-                        <button type="button" onClick={() => removeSkill(s)} className="hover:text-destructive">
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+        <button type="submit" disabled={isSubmitting} className={`${account.save} ${styles.submit}`}>
+          {isSubmitting && <Loader2 className="animate-spin" aria-hidden="true" />}
+          Post gig
+        </button>
+      </form>
 
-              <Button type="submit" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : "Post gig"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-
-      <AddPayoutAccountSheet open={payoutSheetOpen} onOpenChange={setPayoutSheetOpen} onSaved={refetchUser} />
-    </div>
+      <AddPayoutAccountModal role="client" open={payoutOpen} onOpenChange={setPayoutOpen} onSaved={refetchUser} />
+    </Page>
   );
 }

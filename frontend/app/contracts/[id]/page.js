@@ -28,7 +28,7 @@ import ReviewFormModal from "@/components/reviews/ReviewFormModal";
 import { formatMoney } from "@/lib/utils";
 import { payWithPopup } from "@/lib/payment-popup";
 import { hireErrorMessage } from "@/lib/hire-payment";
-import { ArrowLeft, Loader2, Plus } from "lucide-react";
+import { ArrowLeft, Ban, CircleCheck, Loader2, MessageCircle, Plus, ShieldAlert, Star } from "lucide-react";
 import { toast } from "sonner";
 import { refreshScreen } from "@/lib/query-client";
 import { LogoLoader } from "@/components/ui/logo-loader";
@@ -206,11 +206,12 @@ export default function ContractDetailPage() {
 
           <div className={cards.buttons}>
             <Link href={`/messages?with=${counterpartId}&contract=${contract.id}`} className={cards.link}>
+              <MessageCircle aria-hidden="true" />
               Message
             </Link>
             {role === "client" && isActive && !unpaidHire && (
               <button type="button" disabled={isCompleting || !!heldMilestone || milestonesQuery.data === undefined} onClick={handleComplete}>
-                {isCompleting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                {isCompleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
                 Mark complete
               </button>
             )}
@@ -220,13 +221,19 @@ export default function ContractDetailPage() {
                 subjectLabel={role === "client" ? "the Talent" : "the client"}
                 dialogClassName={popupClassName}
                 starsClassName={styles.stars}
-                trigger={<button type="button">Leave a review</button>}
+                trigger={
+                  <button type="button">
+                    <Star aria-hidden="true" />
+                    Leave a review
+                  </button>
+                }
               />
             )}
             {isActive && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <button type="button" data-variant="outline" disabled={isEnding}>
+                    {isEnding ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Ban aria-hidden="true" />}
                     {unpaidHire ? "Cancel hire" : "End contract"}
                   </button>
                 </AlertDialogTrigger>
@@ -253,6 +260,7 @@ export default function ContractDetailPage() {
                 onOpened={() => queryClient.invalidateQueries({ queryKey: ["milestones", id] })}
                 trigger={
                   <button type="button" data-variant="outline">
+                    <ShieldAlert aria-hidden="true" />
                     Open dispute
                   </button>
                 }
@@ -271,6 +279,13 @@ export default function ContractDetailPage() {
                 </>
               )}
             </p>
+          )}
+
+          {contract.description && (
+            <div className={styles.about}>
+              <h2>About this contract</h2>
+              <p>{contract.description}</p>
+            </div>
           )}
         </section>
 
@@ -344,15 +359,6 @@ export default function ContractDetailPage() {
                 : "The client proposes each extra milestone. You can accept, decline or counter it. Money is only released to your bank by the client, or by a moderator in a dispute."}
             </p>
           </section>
-
-          {contract.description && (
-            <section className={styles.section}>
-              <header>
-                <h2>About this contract</h2>
-              </header>
-              <p className={styles.about}>{contract.description}</p>
-            </section>
-          )}
         </div>
       </div>
     </Page>

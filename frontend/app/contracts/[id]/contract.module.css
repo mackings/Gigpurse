@@ -15,6 +15,11 @@
 .details.details { gap: 1rem; padding: 1.25rem; }
 .details .total { color: var(--ink); font-size: var(--d-hero); font-weight: 700; font-stretch: 75%; line-height: 1; font-variant-numeric: tabular-nums; }
 .details .label { color: var(--muted-foreground); }
+/* Card buttons are name-only elsewhere; here each keeps its icon. */
+.details.details :is(a, button) svg { display: block; flex: none; width: 1.125rem; height: 1.125rem; }
+.about { display: grid; gap: 0.375rem; padding-top: 1rem; border-top: 2px solid var(--rule); }
+.about h2 { color: var(--ink); font-size: var(--d-subtitle); font-weight: 600; font-stretch: 75%; line-height: 1.15; }
+.about p { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* Paying confirms the hire, so it stands out from everything else. */
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding: 1.25rem; background: var(--teal); color: var(--white); }
@@ -26,7 +31,6 @@
 .section > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding-bottom: 0.625rem; border-bottom: 2px solid var(--ink); }
 .section h2 { color: var(--ink); font-size: var(--d-heading); font-weight: 600; font-stretch: 75%; line-height: 1.15; }
 .note { max-width: 44rem; color: var(--muted-foreground); font-size: var(--d-small); }
-.about { max-width: 44rem; white-space: pre-line; overflow-wrap: anywhere; }
 .payments > div { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); align-items: start; gap: 1.25rem; }
 
 /* Buttons outside cards keep their outline. */
@@ -63,7 +67,8 @@
 }
 
 @media (min-width: 60.01rem) {
-  .details { position: sticky; top: calc(var(--bar, 4rem) + 1.5rem); }
+  /* A long description scrolls inside the card, so its end is always in reach. */
+  .details { position: sticky; top: calc(var(--bar, 4rem) + 1.5rem); max-height: calc(100dvh - var(--bar, 4rem) - 3rem); overflow-y: auto; }
 }
 @media (max-width: 60rem) {
   .body { grid-template-columns: minmax(0, 1fr); }

@@ -3,10 +3,15 @@
    app/profile/tabs.module.css. */
 
 /* ---- Header: the tabs stand on its bottom edge and open into the page ---- */
+/* Only as tall as its text and tabs. */
+.hero.hero { padding-top: calc(var(--bar, 4rem) + 0.25rem); }
 /* Room for the tabs even without them, so nothing moves once we know who's here. */
-.hero { display: flex; flex-direction: column; min-height: 19.5rem; }
+.hero:not(:has(.tabs)) { padding-bottom: 3.0625rem; }
+.intro.intro { margin: 0 0 0.875rem; }
+.intro.intro p { margin-top: 0.375rem; font-size: var(--d-body); }
+.mark.mark { bottom: 0.75rem; }
 .crowd { mask-image: url("/brand/signup/crowd-wide.webp"); mask-size: cover; mask-position: 50% 0; }
-.tabs { position: relative; display: block; margin: auto calc(var(--edge) * -1) 0; padding-inline: calc(var(--edge) - 1.25rem); }
+.tabs { position: relative; display: block; margin-inline: calc(var(--edge) * -1); padding-inline: calc(var(--edge) - 1.25rem); }
 .tabs [data-slot="tabs-list"] { display: flex; justify-content: flex-start; gap: 0; width: 100%; height: auto; padding: 0; border-radius: 0; background: none; }
 .tabs [data-slot="tabs-trigger"] { flex: none; gap: 0.5rem; height: auto; padding: 0.8125rem 1.25rem 0.9375rem; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--white); font-size: var(--d-name); font-weight: 500; font-stretch: 85%; white-space: nowrap; cursor: pointer; transition: background-color 200ms ease; }
 .tabs [data-slot="tabs-trigger"]::after { content: none; }
@@ -34,6 +39,9 @@
 .popover { max-height: var(--radix-popover-content-available-height); overflow-y: auto; }
 :global(.dark) .popover input { color-scheme: dark; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+
+/* ---- Proposals: what they are, and which to show ---- */
+.proposalsHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; margin-bottom: 1.5rem; }
 
 /* ---- Cards ---- */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(27rem, 100%), 1fr)); gap: 1rem; animation: rise 450ms var(--out); }
@@ -172,6 +180,10 @@
 @media (min-width: 60.01rem) {
   .split > .offer { position: sticky; top: 5.5rem; z-index: 1; background: var(--paper); }
 }
+/* The tabs reach the G here, so it sits above them. */
+@media (max-width: 72rem) {
+  .mark.mark { bottom: 3.5rem; }
+}
 @media (max-width: 60rem) {
   .split { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 2.25rem; }
   .split .sections { grid-area: auto; }
@@ -179,11 +191,13 @@
 
 /* ---- Phones: the shared sizes in globals.css ---- */
 @media (max-width: 40rem) {
-  .hero { min-height: 15.5rem; }
-  /* All four at once: equal cells, names only. */
+  .hero:not(:has(.tabs)) { padding-bottom: 3.5rem; }
+  .intro.intro p { font-size: var(--m-body); }
+  .mark.mark { bottom: 4.25rem; }
+  /* All five at once: equal cells, names only. */
   .tabs { padding-inline: 0; background: var(--panel); }
-  .tabs [data-slot="tabs-list"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .tabs [data-slot="tabs-trigger"] { min-height: 3.5rem; padding: 0.375rem 0.25rem 0.5rem; font-size: var(--m-name); font-stretch: 75%; line-height: 1.1; white-space: normal; }
+  .tabs [data-slot="tabs-list"] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tabs [data-slot="tabs-trigger"] { min-height: 3.5rem; padding: 0.375rem 0.125rem 0.5rem; font-size: var(--m-name); font-stretch: 75%; line-height: 1.1; white-space: normal; }
   .tabs [data-slot="tabs-trigger"] svg { display: none; }
   .body { padding: 1.25rem 0.75rem 4rem; }
   .controls { gap: 0.5rem; margin-bottom: 1rem; }
@@ -191,6 +205,7 @@
   .search input { height: 2.75rem; font-size: var(--m-field); }
   .filtersButton { gap: 0.5rem; padding-inline: 0.875rem; font-size: var(--m-name); }
   .count { min-width: 1.375rem; height: 1.375rem; font-size: var(--m-small); }
+  .proposalsHead { margin-bottom: 1rem; }
   .grid { gap: 0.75rem; }
   .card { font-size: var(--m-small); }
   .card.card :is(h2, h3),

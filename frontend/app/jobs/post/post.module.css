@@ -1,0 +1,91 @@
+/* Posting a gig, and what shows once it's live. Colours, type, the header and
+   form fields come from components/account/account.module.css. */
+
+.hero.hero { min-height: 0; padding-top: calc(var(--bar, 4rem) + 0.75rem); padding-bottom: 1.5rem; }
+.intro.intro { margin: 0; }
+.intro.intro p { margin-top: 0.375rem; font-size: var(--d-body); }
+.mark.mark { bottom: 0.75rem; }
+.body { --rule: rgb(16 78 67 / 0.22); max-width: 80rem; padding: 2rem var(--edge) 5rem; }
+:global(.dark) .body { --rule: rgb(255 255 255 / 0.16); }
+
+/* ---- What's missing before a gig can be posted ---- */
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-bottom: 2rem; padding: 1.25rem; background: var(--teal); color: var(--white); }
+.notice > div { flex: 1 1 18rem; min-width: 0; }
+.notice h2 { color: var(--highlight); font-size: var(--d-heading); font-weight: 600; font-stretch: 75%; line-height: 1.15; }
+.notice p { margin-top: 0.25rem; }
+
+/* ---- The form: what each part is about, beside its fields ---- */
+.part.part { margin: 0; padding-block: 2rem; border-top: 2px solid var(--rule); }
+.part.part:first-child { padding-top: 0; border-top: 0; }
+.part h2 { font-size: var(--d-title); line-height: 1.05; }
+.part .about { margin-top: 0.375rem; color: var(--muted-foreground); font-size: var(--d-body); }
+.form .submit.submit { margin-top: 0; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex: none;
+  min-height: 3.125rem;
+  padding: 0.125rem 1.25rem 0.25rem;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: var(--d-body);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.notice .button { min-height: 2.75rem; border-color: var(--highlight); color: var(--highlight); }
+.notice .button:focus-visible { outline-color: var(--highlight); }
+
+/* Pick one: every choice on show, one tap each. */
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.choices label { position: relative; display: grid; place-items: center; min-height: 2.75rem; padding: 0.25rem 1rem 0.375rem; border: 2px solid var(--ink); font-weight: 500; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
+.choices input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.choices label:has(:checked) { background: var(--ink); color: var(--ink-text); }
+.choices label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.choiceName { margin-bottom: 0.625rem; font-weight: 500; line-height: 1.3; }
+
+.adder { display: flex; gap: 0.5rem; }
+.adder > :first-child { flex: 1; min-width: 0; }
+.skills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.skills button { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; min-height: 2.5rem; padding: 0.25rem 0.75rem 0.375rem; background: var(--ink); color: var(--ink-text); font-weight: 500; text-align: left; cursor: pointer; }
+.skills span { min-width: 0; overflow-wrap: anywhere; }
+.skills svg { width: 1rem; height: 1rem; }
+.skills button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* The naira sign sits inside the field's own padding. */
+.form span + [data-slot="input"][inputmode="numeric"] { padding-left: 1.75rem; }
+
+/* ---- The gig is live ---- */
+.live { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; max-width: 44rem; }
+.gig { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1.5rem; padding: 1.25rem; border: 2px solid var(--ink); }
+.gig > div { min-width: 0; }
+.gig h2 { font-size: var(--d-subtitle); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.gig p { color: var(--muted-foreground); font-size: var(--d-small); overflow-wrap: anywhere; }
+.gig .price { color: var(--ink); font-size: var(--d-title); font-weight: 700; font-stretch: 75%; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.next { display: grid; gap: 1rem; }
+.next h2 { color: var(--ink); font-size: var(--d-heading); font-weight: 600; font-stretch: 75%; line-height: 1.15; }
+.next ul { display: grid; gap: 0.5rem; padding-left: 1.125rem; list-style: square; }
+.next li::marker { color: var(--here); }
+.next ol { margin-bottom: 0.25rem; }
+.live .button { justify-self: start; padding-inline: 2rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover { background: var(--ink); color: var(--ink-text); }
+  .notice .button:hover { background: var(--highlight); color: var(--black); }
+  .choices label:not(:has(:checked)):hover { background: var(--accent); }
+}
+
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .body { padding: 1.25rem 1rem 4rem; }
+  .intro.intro p { max-width: 64vw; }
+  .notice { padding: 1rem; }
+  .notice .button,
+  .live .button { width: 100%; min-height: 3rem; }
+  .part.part { padding-block: 1.5rem; }
+  .adder .button { min-height: 2.875rem; }
+  .choices label { padding-inline: 0.75rem; }
+}

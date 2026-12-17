@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import BankPicker from "@/components/wallet/BankPicker";
+import { popupClassName } from "@/components/wallet/popup";
 import {
   Dialog,
   DialogContent,
@@ -22,9 +23,14 @@ import { toast } from "sonner";
 // Two-step flow, deliberately not skippable: PayPetal can't reverse a
 // payout sent to the wrong account, so the resolved account holder name
 // must be shown back and explicitly confirmed before it's saved.
-export default function AddPayoutAccountModal({ trigger, contentClassName, role }) {
+//
+// Opens from its trigger, or from a parent that passes open/onOpenChange, so
+// a page can pop it up itself the moment it finds the account is missing.
+export default function AddPayoutAccountModal({ trigger, role, open: controlledOpen, onOpenChange, onSaved }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [resolvedName, setResolvedName] = useState("");
@@ -78,6 +84,7 @@ export default function AddPayoutAccountModal({ trigger, contentClassName, role 
       queryClient.invalidateQueries({ queryKey: ["profile", "me"] });
       setOpen(false);
       reset();
+      onSaved?.();
     } catch (err) {
       toast.error(err.message || "Couldn't save that account.");
     } finally {
@@ -93,15 +100,15 @@ export default function AddPayoutAccountModal({ trigger, contentClassName, role 
         if (!v) reset();
       }}
     >
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className={contentClassName}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent className={popupClassName}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Landmark className="w-5 h-5 text-primary" />
             Payout account
           </DialogTitle>
           <DialogDescription>
-            {role === "client" ? "Where a refund is paid back to." : "Where you get paid when a client releases escrow."}{" "}
+            {role === "client" ? "Where a refund would be paid back to if a dispute is ever resolved in your favor." : "Where you get paid when a client releases escrow."}{" "}
             We can&apos;t undo a payout sent to the wrong account, so we&apos;ll confirm the account holder&apos;s name before saving.
           </DialogDescription>
         </DialogHeader>

@@ -43,7 +43,7 @@ const DASH = "/dashboard/client";
 const dashView = (show, filter) => `${DASH}?show=${show}${filter ? `&filter=${filter}` : ""}`;
 
 function railItems(isTalent, unread) {
-  const work = (p) => ["/profile/jobs", "/profile/contracts", "/profile/bookings", "/disputes"].some((x) => p.startsWith(x)) || p.startsWith("/contracts");
+  const work = (p) => ["/profile/contracts", "/profile/bookings", "/disputes"].some((x) => p.startsWith(x)) || p.startsWith("/contracts");
   const messages = { label: "Messages", href: "/messages", icon: MessageCircle, badge: unread, match: (p) => p.startsWith("/messages") };
   const wallet = { label: "Wallet", href: "/wallet", icon: Wallet, match: (p) => p.startsWith("/wallet") };
   if (isTalent) {
@@ -58,15 +58,15 @@ function railItems(isTalent, unread) {
           { label: "Most recent", href: "/jobs?tab=recent" },
           { label: "Saved jobs", href: "/jobs?tab=saved" },
           { label: "Invites", href: "/jobs?tab=invites" },
+          { label: "Proposals", href: "/jobs?tab=proposals" },
         ],
       },
       {
         label: "My Work",
-        href: "/profile/jobs",
+        href: "/profile/contracts",
         icon: ClipboardList,
         match: work,
         menu: [
-          { label: "My Jobs", href: "/profile/jobs", icon: ClipboardList },
           { label: "Contracts", href: "/profile/contracts", icon: Handshake },
           { label: "Bookings", href: "/profile/bookings", icon: CalendarCheck },
           { label: "Disputes", href: "/disputes", icon: ShieldAlert },
@@ -228,49 +228,6 @@ export default function SideRail({ user }) {
         <span aria-hidden="true" />
       </Link>
 
-      <div className={styles.item} onMouseLeave={(e) => e.currentTarget.removeAttribute("data-closed")}>
-        <Link
-          href={profileHref}
-          className={`${styles.link} ${styles.me}`}
-          aria-label={`Your account: ${user.name}`}
-          aria-current={pathname === profileHref ? "page" : undefined}
-        >
-          {user.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={user.avatar_url} alt="" />
-          ) : (
-            <span aria-hidden="true">{initials(user.name || "?")}</span>
-          )}
-        </Link>
-        <Flyout
-          label="Your account"
-          isHere={isHere}
-          items={[
-            { label: "Profile", href: profileHref, icon: UserCog },
-            ...(isTalent ? [{ label: "Portfolio", href: "/profile/portfolio", icon: FolderOpen }] : []),
-            { label: "Pricing", href: "/pricing", icon: Tag },
-          ]}
-          footer={
-            <div className={styles.actions}>
-              <button type="button" onClick={() => setTheme(isDark ? "light" : "dark")}>
-                {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-                {isDark ? "Light mode" : "Dark mode"}
-              </button>
-              <button type="button" onClick={logOut} className={styles.logout}>
-                <LogOut aria-hidden="true" />
-                Log out
-              </button>
-            </div>
-          }
-        >
-          <div className={styles.who}>
-            <strong>{user.name}</strong>
-            {user.email && <span>{user.email}</span>}
-            <em>{role}</em>
-          </div>
-        </Flyout>
-      </div>
-
       <nav aria-label="Pages">
         <ul className={styles.items}>
           {items.map((item) => {
@@ -296,6 +253,49 @@ export default function SideRail({ user }) {
       </nav>
 
       <div className={styles.bottom}>
+        <div className={`${styles.item} ${styles.account}`} onMouseLeave={(e) => e.currentTarget.removeAttribute("data-closed")}>
+          <Link
+            href={profileHref}
+            className={`${styles.link} ${styles.me}`}
+            aria-label={`Your account: ${user.name}`}
+            aria-current={pathname === profileHref ? "page" : undefined}
+          >
+            {user.avatar_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.avatar_url} alt="" />
+            ) : (
+              <span aria-hidden="true">{initials(user.name || "?")}</span>
+            )}
+          </Link>
+          <Flyout
+            label="Your account"
+            isHere={isHere}
+            up
+            items={[
+              { label: "Profile", href: profileHref, icon: UserCog },
+              ...(isTalent ? [{ label: "Portfolio", href: "/profile/portfolio", icon: FolderOpen }] : []),
+              { label: "Pricing", href: "/pricing", icon: Tag },
+            ]}
+            footer={
+              <div className={styles.actions}>
+                <button type="button" onClick={() => setTheme(isDark ? "light" : "dark")}>
+                  {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                  {isDark ? "Light mode" : "Dark mode"}
+                </button>
+                <button type="button" onClick={logOut} className={styles.logout}>
+                  <LogOut aria-hidden="true" />
+                  Log out
+                </button>
+              </div>
+            }
+          >
+            <div className={styles.who}>
+              <strong>{user.name}</strong>
+              {user.email && <span>{user.email}</span>}
+              <em>{role}</em>
+            </div>
+          </Flyout>
+        </div>
         <RailAlerts />
         <div className={styles.item} onMouseLeave={(e) => e.currentTarget.removeAttribute("data-closed")}>
           <button type="button" className={styles.link} aria-current={pathname.startsWith("/disputes") ? "page" : undefined}>

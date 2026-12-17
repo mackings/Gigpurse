@@ -63,7 +63,7 @@ export default function NavBar() {
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
   const isAuthPage = AUTH_ROUTES.includes(pathname);
-  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding", "/messages", "/wallet"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || isContractRoute(pathname) || pathname === "/dashboard/client";
+  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding", "/messages", "/wallet", "/jobs/post"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname) || isContractRoute(pathname) || pathname === "/dashboard/client";
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;
@@ -244,9 +244,9 @@ export default function NavBar() {
                         )}
                         {isTalent && (
                           <DropdownMenuItem asChild>
-                            <Link href="/profile/jobs">
+                            <Link href="/jobs?tab=proposals">
                               <ClipboardList className="w-4 h-4 mr-2" />
-                              My Jobs
+                              Proposals
                             </Link>
                           </DropdownMenuItem>
                         )}
@@ -359,6 +359,16 @@ export default function NavBar() {
                       {isTalent ? <Briefcase className="w-4 h-4" /> : <LayoutDashboard className="w-4 h-4" />}
                       {isTalent ? "Find Gigs" : "Dashboard"}
                     </Link>
+                    {isTalent && (
+                      <Link
+                        href="/jobs?tab=proposals"
+                        className="flex items-center gap-2 p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        <ClipboardList className="w-4 h-4" />
+                        Proposals
+                      </Link>
+                    )}
                     <Link
                       href="/messages"
                       className="flex items-center gap-2 p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
@@ -398,16 +408,6 @@ export default function NavBar() {
                   >
                     <FolderOpen className="w-4 h-4" />
                     Portfolio
-                  </Link>
-                )}
-                {isTalent && (
-                  <Link
-                    href="/profile/jobs"
-                    className="flex items-center gap-2 p-2.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <ClipboardList className="w-4 h-4" />
-                    My Jobs
                   </Link>
                 )}
                 {isTalent && (

@@ -1,4 +1,4 @@
-/* Portfolio, My Jobs, Contracts and Bookings. Colours and type come from the
+/* Portfolio, Contracts and Bookings, and Proposals on Find Gigs. Colours and type come from the
    account shell these pages sit in (components/account/account.module.css). */
 .side { display: grid; align-content: start; gap: 1.25rem; }
 .actions { display: grid; gap: 0.75rem; max-width: 20rem; }
@@ -15,8 +15,6 @@
 /* ---- Lists ---- */
 .list { display: grid; align-content: start; gap: 1rem; min-width: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); align-content: start; gap: 1rem; min-width: 0; }
-.group + .group { margin-top: 2.25rem; }
-.group h3 { margin-bottom: 1rem; color: var(--ink); font-size: var(--d-heading); font-weight: 600; font-stretch: 75%; line-height: 1.1; }
 .loading { display: grid; place-items: center; min-height: 18rem; }
 .empty { padding: 3.5rem 1.5rem; border: 2px dashed var(--ink); text-align: center; text-wrap: balance; }
 
@@ -143,7 +141,6 @@
   .side .button { min-height: 2.75rem; }
   .filters [data-slot="tabs-trigger"] { padding-inline: 0.625rem; }
   .card [data-slot="button"]:not(.square) { padding-inline: 0.6875rem; }
-  .group h3 { font-size: var(--m-subtitle); }
   .card h3,
   .card h4,
   .price { font-size: var(--m-name); line-height: 1.2; }

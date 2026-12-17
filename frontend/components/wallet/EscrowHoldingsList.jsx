@@ -3,7 +3,7 @@
 import { formatMoney } from "@/lib/utils";
 import { apiPost } from "@/lib/api";
 import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
-import { popupClassName } from "@/components/wallet/WalletCard";
+import { popupClassName } from "@/components/wallet/popup";
 import { Flag, ShieldCheck } from "lucide-react";
 import styles from "@/app/wallet/wallet.module.css";
 

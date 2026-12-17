@@ -148,6 +148,9 @@ button.link { width: 100%; cursor: pointer; }
   overscroll-behavior: contain;
   padding-top: 0;
 }
+/* The account sits above Alerts and Help, so its menu has less room to rise. */
+.account > .flyout { max-height: calc(100dvh - 10rem); }
+.account .who { padding-top: 0.875rem; }
 .alerts > .flyout { width: 23rem; }
 .alertsHead { position: sticky; z-index: 1; top: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.875rem 1.25rem 0.625rem; border-bottom: 2px solid var(--wash); background: var(--paper); }
 .alertsHead strong { font-size: var(--d-lead); font-weight: 600; }

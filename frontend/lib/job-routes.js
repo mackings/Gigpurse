@@ -4,7 +4,7 @@ export function isContractRoute(pathname) {
 }
 
 // The job board and a single gig's page. Posting a gig and the old "my jobs"
-// link also live under /jobs but still have the regular look.
+// link also live under /jobs but aren't part of the board.
 export function isJobBoardRoute(pathname) {
   return /^\/jobs(\/(?!(post|mine)$)[^/]+)?$/.test(pathname);
 }

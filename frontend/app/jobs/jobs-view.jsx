@@ -17,10 +17,11 @@ import JobBoardCard, { JobCardSkeleton } from "@/components/jobs/JobBoardCard";
 import JobDetailContent from "@/components/jobs/JobDetailContent";
 import JobIcon from "@/components/jobs/JobIcon";
 import JobLoadError from "@/components/jobs/JobLoadError";
+import Proposals from "@/components/jobs/Proposals";
 import StatusBadge from "@/components/ui/status-badge";
 import { excerpt, formatMoney } from "@/lib/utils";
 import { posterFont } from "@/lib/poster-font";
-import { Search, SlidersHorizontal, Clock3, Heart, Mail, Handshake, CalendarClock, X } from "lucide-react";
+import { ClipboardList, Search, SlidersHorizontal, Clock3, Heart, Mail, Handshake, CalendarClock, X } from "lucide-react";
 import { LogoLoader } from "@/components/ui/logo-loader";
 import account from "@/components/account/account.module.css";
 import browse from "../browse/browse.module.css";
@@ -32,6 +33,7 @@ const TABS = [
   { value: "recent", label: "Most recent", icon: Clock3 },
   { value: "saved", label: "Saved jobs", icon: Heart },
   { value: "invites", label: "Invites", icon: Mail },
+  { value: "proposals", label: "Proposals", icon: ClipboardList },
 ];
 
 const EMPTY_FILTERS = { query: "", genre: "", instrument: "", location: "", min_budget: "", max_budget: "", sort_by: "newest" };
@@ -128,7 +130,9 @@ export default function JobsView() {
   const savedJobIds = new Set((savedJobs || []).map((j) => j.id));
   const onApplied = () => queryClient.invalidateQueries({ queryKey: ["applications", "mine"] });
 
-  const current = { best, recent, saved: savedQuery, invites: inviteQuery }[effectiveTab];
+  // Proposals loads its own list.
+  const showProposals = effectiveTab === "proposals";
+  const current = { best, recent, saved: savedQuery, invites: inviteQuery }[effectiveTab] || {};
   const list = effectiveTab === "invites" ? invites : current.data;
   const loading = userLoading || current.isLoading;
   const failed = !loading && current.isError && !list?.length;
@@ -147,10 +151,9 @@ export default function JobsView() {
     <div className={`${account.page} ${posterFont.className}`}>
       <section className={`${account.hero} ${styles.hero}`}>
         <div className={account.art} aria-hidden="true">
-          <span className={account.mark} />
-          <span className={`${account.performers} ${styles.crowd}`} />
+          <span className={`${account.mark} ${styles.mark}`} />
         </div>
-        <div className={account.intro}>
+        <div className={`${account.intro} ${styles.intro}`}>
           <h1>Find Gigs</h1>
           <p>Browse, save, and apply to gigs posted by clients.</p>
         </div>
@@ -242,7 +245,9 @@ export default function JobsView() {
           </div>
         )}
 
-        {loading ? (
+        {showProposals ? (
+          <Proposals />
+        ) : loading ? (
           <div className={styles.grid}>
             {Array.from({ length: 4 }).map((_, i) => (
               <JobCardSkeleton key={i} />

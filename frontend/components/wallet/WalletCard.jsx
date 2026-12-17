@@ -3,12 +3,7 @@
 import { ShieldCheck, ShieldAlert } from "lucide-react";
 import AddPayoutAccountModal from "@/components/wallet/AddPayoutAccountModal";
 import { LogoLoader } from "@/components/ui/logo-loader";
-import { posterFont } from "@/lib/poster-font";
-import account from "@/components/account/account.module.css";
 import styles from "@/app/wallet/wallet.module.css";
-
-// Popups open outside the page, so they carry its look themselves.
-export const popupClassName = `${account.dialog} ${styles.popup} ${posterFont.className}`;
 
 // Replaces the old spendable-balance card — there's no reloadable balance
 // with PayPetal, every payment is its own checkout and every payout goes
@@ -23,7 +18,6 @@ export default function WalletCard({ payoutAccount, query, role = "musician" }) 
   const change = (label) => (
     <AddPayoutAccountModal
       role={role}
-      contentClassName={popupClassName}
       trigger={
         <button type="button" className={styles.text}>
           {label}
