@@ -12,7 +12,7 @@ export default function Hero() {
   return (
     <section className={styles.hero}>
       {/* Two full-size layers hold the same artwork in swapped colours. The top
-          one is clipped along the slanted cut, so moving the cut re-colours
+          one is clipped along a straight line, so moving the line re-colours
           the G and the performers exactly where it crosses them. */}
       <div className={`${styles.heroLayer} ${styles.heroBack}`} aria-hidden="true">
         <span className={styles.heroMark} />

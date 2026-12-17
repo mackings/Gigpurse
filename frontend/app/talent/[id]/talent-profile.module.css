@@ -11,7 +11,6 @@
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 4vw, 4.5rem);
-  --slope: clamp(1.5rem, 4vw, 4rem);
 
   --hero-bg: var(--teal);
   --hero-panel: #0c4037;
@@ -65,7 +64,7 @@
   align-items: center;
   min-height: 38rem;
   margin-top: -4rem;
-  padding: 5.5rem var(--edge) calc(var(--slope) + 2rem);
+  padding: 5.5rem var(--edge) 2rem;
   background: var(--hero-bg);
   color: var(--white);
 }
@@ -76,15 +75,11 @@
   z-index: -2;
   inset: 0;
   background: var(--hero-panel);
-  clip-path: polygon(64% 0, 100% 0, 100% 100%, 50% 100%);
+  clip-path: inset(0 0 0 calc(100% - 38vw - var(--edge)));
   animation: cut 900ms var(--in-out) backwards;
 }
 /* Starts below the top bar, so its links never run across the photo. */
 .photo {
-  --tl: 16%;
-  --tr: 100%;
-  --br: 92%;
-  --bl: 0%;
   position: absolute;
   z-index: -1;
   top: 5rem;
@@ -93,16 +88,15 @@
   width: 38vw;
   overflow: hidden;
   background: var(--blank);
-  clip-path: polygon(var(--tl) 0, var(--tr) 0, var(--br) 100%, var(--bl) 100%);
-  transition: clip-path 600ms var(--in-out);
+  clip-path: inset(0);
   animation: unveil 800ms var(--in-out) 200ms backwards;
 }
+.photo > * { transition: transform 600ms var(--out); }
 .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
 .photo span {
   display: grid;
   place-items: center;
   height: 100%;
-  padding-bottom: var(--slope);
   color: var(--highlight);
   font-size: clamp(8rem, 18vw, 18rem);
   font-weight: 700;
@@ -146,7 +140,6 @@
   padding: 0.375rem 0.875rem 0.4375rem;
   background: var(--badge);
   color: var(--black);
-  clip-path: polygon(0 8%, 100% 0, 98% 92%, 2% 100%);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -187,17 +180,11 @@
 
 /* ---- Body ---- */
 .body {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem);
   gap: clamp(2rem, 5vw, 5rem);
-  margin-top: calc(var(--slope) * -1);
-  padding: calc(var(--slope) + 2rem) var(--edge) 6rem;
+  padding: 2rem var(--edge) 6rem;
 }
-/* The slanted page edge is its own layer: clipping .body would clip the
-   sticky panel with it. */
-.body::before { content: ""; position: absolute; z-index: 0; inset: 0; background: var(--paper); clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%); }
-.body > * { position: relative; }
 .sections { grid-area: 1 / 1; display: grid; align-content: start; gap: clamp(2.5rem, 5vw, 4.5rem); min-width: 0; }
 .sections h2 { margin-bottom: 1rem; color: var(--paper-ink); font-size: clamp(2.25rem, 4vw, 3.5rem); font-weight: 600; font-stretch: 75%; line-height: 1; letter-spacing: -0.02em; }
 .bio { max-width: 62ch; font-size: 1.1875rem; white-space: pre-line; overflow-wrap: anywhere; }
@@ -212,10 +199,9 @@
   top: 6rem;
   display: grid;
   gap: 1.5rem;
-  padding: 1.75rem 1.5rem 2.75rem;
+  padding: 1.75rem 1.5rem;
   background: var(--teal);
   color: var(--white);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.25rem), 0 100%);
 }
 .booking > div > p:first-child:not(:only-child) { margin-bottom: 0.375rem; }
 .booking .price { color: var(--highlight); font-size: 2.125rem; font-weight: 600; font-stretch: 75%; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -229,8 +215,8 @@
 /* ---- Work ---- */
 .featured { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
 .portfolio { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem; }
-.tile { --left: 100%; --right: 93%; display: flex; flex-direction: column; min-width: 0; background: var(--teal); color: var(--white); text-align: left; cursor: pointer; }
-.media { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--blank); clip-path: polygon(0 0, 100% 0, 100% var(--right), 0 var(--left)); transition: clip-path 450ms var(--in-out); }
+.tile { display: flex; flex-direction: column; min-width: 0; background: var(--teal); color: var(--white); text-align: left; cursor: pointer; }
+.media { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--blank); }
 .featured .media { aspect-ratio: 16 / 9; }
 .media > * { transition: transform 600ms var(--out); }
 /* MediaThumb's play button is a white disc elsewhere in the app. */
@@ -238,7 +224,7 @@
 .media div:global(.rounded-full) svg { color: var(--black); fill: var(--black); }
 /* Audio and link tiles sit on dark green in both themes. */
 .media div > svg { color: var(--highlight); }
-.tileTitle { width: 100%; padding: 0.375rem 0.75rem 0.625rem; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.tileTitle { width: 100%; padding: 0.5625rem 0.75rem 0.625rem; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .featured .tileTitle { font-size: 1.25rem; font-stretch: 85%; }
 .tile:focus-visible { outline: 3px solid var(--paper-ink); outline-offset: 3px; }
 
@@ -274,13 +260,12 @@
   .back:hover { background: var(--highlight); color: var(--black); }
   /* The form is already cream, so its button fills green instead. */
   .dialog button[type="submit"]:hover { background: var(--paper-ink); color: var(--primary-foreground); }
-  .photo:hover { --tl: 0%; --tr: 92%; --br: 100%; --bl: 16%; }
-  .tile:hover { --left: 93%; --right: 100%; }
+  .photo:hover > * { transform: scale(1.03); }
   .tile:hover .media > * { transform: scale(1.04); }
 }
 
-@keyframes cut { from { clip-path: polygon(112% 0, 100% 0, 100% 100%, 101% 100%); } }
-@keyframes unveil { from { clip-path: polygon(100% 0, 100% 0, 92% 100%, 92% 100%); } }
+@keyframes cut { from { clip-path: inset(0 0 0 100%); } }
+@keyframes unveil { from { clip-path: inset(0 0 0 100%); } }
 @keyframes rise { from { transform: translateY(1.25rem); opacity: 0; } }
 
 @media (max-width: 64rem) {
@@ -311,11 +296,11 @@
   .copy h1.longName { font-size: clamp(2.5rem, 10.5vw, 4rem); }
   .copy .tags { margin-top: 1rem; }
   .copy .share { margin-top: 1.25rem; }
-  .panel { clip-path: polygon(0 62%, 100% 52%, 100% 100%, 0 100%); animation-name: cut-stacked; }
-  .photo { --tl: 5%; --br: 95%; position: relative; top: auto; right: auto; width: 100%; height: min(88vw, 26rem); margin-top: 1.75rem; }
+  .panel { clip-path: inset(60% 0 0 0); animation-name: cut-stacked; }
+  .photo { position: relative; top: auto; right: auto; width: 100%; height: min(88vw, 26rem); margin-top: 1.75rem; }
   .portfolio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@keyframes cut-stacked { from { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); } }
+@keyframes cut-stacked { from { clip-path: inset(100% 0 0 0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .page *,

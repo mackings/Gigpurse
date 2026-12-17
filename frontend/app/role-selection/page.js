@@ -52,16 +52,13 @@ export default function RoleSelection() {
       action="/signup"
       onSubmit={handleContinue}
     >
-      {/* Full-size layers clipped along the same two slanted cuts. The first two
-          hold the same mark in swapped colours, so moving the cut re-colours
-          the G exactly where it crosses. The artwork is drawn as CSS masks so
+      {/* Full-size layers clipped along the same two straight lines, so moving a
+          line uncovers more of one side. The artwork is drawn as CSS masks so
           light and dark mode can each ink it in their own colours. */}
       <div className={`${styles.layer} ${styles.playLayer}`} aria-hidden="true">
-        <span className={styles.mark} />
         <span className={`${styles.art} ${styles.performers}`} />
       </div>
       <div className={`${styles.layer} ${styles.hireLayer}`} aria-hidden="true">
-        <span className={styles.mark} />
         <span className={`${styles.art} ${styles.crowd}`} />
       </div>
       <div className={`${styles.layer} ${styles.organizationLayer}`} aria-hidden="true">
@@ -93,12 +90,14 @@ export default function RoleSelection() {
                 onChange={() => setSelectedRole(role.id)}
                 aria-describedby={`${role.id}-description`}
               />
-              <span className={styles.word}>
-                <span className={styles.wordText}>{role.title}</span>
-                <span className={styles.slash} aria-hidden="true" />
-              </span>
-              <span className={styles.description} id={`${role.id}-description`}>
-                {role.description}
+              <span className={styles.text}>
+                <span className={styles.word}>
+                  <span className={styles.wordText}>{role.title}</span>
+                  <span className={styles.slash} aria-hidden="true" />
+                </span>
+                <span className={styles.description} id={`${role.id}-description`}>
+                  {role.description}
+                </span>
               </span>
             </label>
           ))}

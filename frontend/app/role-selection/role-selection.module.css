@@ -10,7 +10,7 @@
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 3vw, 3rem);
-  --word: clamp(6rem, 14vw, 17rem);
+  --word: min(7vw, 11rem); /* Organization, the longest, has to fit a third */
 
   --hire-bg: var(--cream);
   --hire-ink: var(--teal);
@@ -20,7 +20,6 @@
   --play-slash: var(--orange);
   --play-bg: var(--teal);
   --play-art: #0a2f28;
-  --play-mark: var(--cream);
   --organization-bg: #4b5351;
   --organization-ink: #d5dad8;
   --organization-art: var(--black);
@@ -28,17 +27,16 @@
   --button-fill: var(--cream);
   --button-bg: var(--play-bg);
 
-  /* Where the two cuts meet the top (1) and bottom (2) edges. Every layer and
-     every click area is built from these four numbers. */
-  --a1: 42%;
-  --a2: 28%;
-  --b1: 81%;
-  --b2: 67%;
-  --hire-shape: polygon(0 0, var(--a1) 0, var(--a2) 100%, 0 100%);
-  --play-shape: polygon(var(--a1) 0, var(--b1) 0, var(--b2) 100%, var(--a2) 100%);
-  --organization-shape: polygon(var(--b1) 0, 100% 0, 100% 100%, var(--b2) 100%);
-  --blade: polygon(0 12%, 100% 0, 97% 84%, 2% 100%);
+  /* Where the two straight dividing lines stand. Every layer and every click
+     area is built from these two numbers, and the text stays centred between
+     them. They are container units so the text can follow with a transform. */
+  --a: 33.333cqw;
+  --b: 66.667cqw;
+  --hire-shape: polygon(0 0, var(--a) 0, var(--a) 100%, 0 100%);
+  --play-shape: polygon(var(--a) 0, var(--b) 0, var(--b) 100%, var(--a) 100%);
+  --organization-shape: polygon(var(--b) 0, 100% 0, 100% 100%, var(--b) 100%);
 
+  container-type: size;
   position: relative;
   isolation: isolate;
   height: 100svh;
@@ -57,7 +55,6 @@
   --hire-art: #6b4d1c;
   --hire-slash: var(--cream);
   --play-slash: var(--amber);
-  --play-mark: var(--amber);
   --organization-bg: #303635;
   --organization-ink: #b9c0be;
   --organization-art: #0f1111;
@@ -67,10 +64,9 @@
 .stage a:focus-visible { outline: 3px solid var(--hire-ink); outline-offset: 4px; }
 
 /* ---- The two sides ---- */
-.layer { position: absolute; inset: 0; }
-.playLayer { background: var(--play-bg); --mark: var(--play-mark); }
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.playLayer { background: var(--play-bg); }
 .hireLayer {
-  --mark: var(--teal);
   background: var(--hire-bg);
   clip-path: var(--hire-shape);
   transition: clip-path 650ms var(--in-out);
@@ -83,21 +79,11 @@
   transition: clip-path 650ms var(--in-out);
   animation: cut-organization 900ms var(--in-out) 80ms backwards;
 }
-.mark {
-  position: absolute;
-  left: 37.25%;
-  top: 50%;
-  height: min(88%, 38vw);
-  aspect-ratio: 1619 / 1722;
-  translate: -50% -50%;
-  background: var(--mark);
-  mask: url("/brand/signup/mark.webp") center / 100% 100% no-repeat;
-}
 /* Halftone pictures of who each side is for. The second mask fades the top. */
 .art {
   position: absolute;
   bottom: 0;
-  width: 44%;
+  width: 42%;
   height: 32svh;
   mask-image: var(--picture), linear-gradient(transparent, #000 45%);
   mask-size: cover, 100% 100%;
@@ -111,8 +97,8 @@
 .performers {
   --picture: url("/brand/signup/performers.webp");
   --crop: 50% 0;
-  left: 27%;
-  width: 41%;
+  left: 30%;
+  width: 40%;
   height: auto;
   aspect-ratio: 1900 / 900;
   mask-image: var(--picture), linear-gradient(#000, #000);
@@ -167,12 +153,15 @@
   text-wrap: balance;
 }
 .side { position: absolute; z-index: 5; inset: 0; pointer-events: none; }
-/* The invisible radio fills exactly the slanted panel you see. */
+/* The invisible radio fills exactly the panel you see. */
 .side input {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  margin: 0;
+  appearance: none; /* a native radio is round, so its corners ignore clicks */
+  border-radius: 0;
   opacity: 0;
   pointer-events: auto;
   cursor: pointer;
@@ -184,10 +173,28 @@
 .play input { clip-path: var(--play-shape); }
 .organization { color: var(--organization-ink); --slash: var(--organization-ink); }
 .organization input { clip-path: var(--organization-shape); }
-.word,
-.description { position: absolute; pointer-events: none; }
+/* The name and its description, centred in the section. */
+.text {
+  --x: calc(var(--a) / 2);
+  --y: 50cqh;
+  /* Half a typical block, not half its own, so all three names line up. */
+  --half: calc(var(--word) * 0.53 + 2rem);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--word) * 0.26);
+  width: max-content;
+  text-align: center;
+  translate: calc(var(--x) - 50%) calc(var(--y) - var(--half));
+  transition: translate 650ms var(--in-out);
+  pointer-events: none;
+}
+.play .text { --x: calc((var(--a) + var(--b)) / 2); }
+.organization .text { --x: calc((var(--b) + 100cqw) / 2); }
 .word {
-  top: 31svh;
+  position: relative;
   font-size: var(--word);
   font-weight: 700;
   font-stretch: 75%;
@@ -197,49 +204,21 @@
 .wordText { display: block; animation: rise 700ms var(--out) 120ms backwards; }
 .play .wordText { animation-delay: 190ms; }
 .organization .wordText { animation-delay: 240ms; }
-.description { top: calc(31svh + var(--word) * 0.97 + 1.25rem); width: 14rem; }
+.description { max-width: min(17rem, 25cqw); text-wrap: balance; }
 .play .description { color: var(--white); }
-.hire .word,
-.hire .description { left: var(--edge); }
-.play .word,
-.play .description { left: 55.5%; }
-/* Both sized so the longer word, Talent, fits its panel. */
-.hire .word,
-.play .word { top: calc(31svh + var(--word) * 0.22); font-size: calc(var(--word) * 0.72); }
-/* Too long to stand beside Hire and Play, so it runs up the edge at poster size. */
-.organization .word {
-  top: 15%;
-  right: calc(var(--edge) - 0.25rem);
-  font-size: min(13svh, 7.5vw);
-  line-height: 0.95;
-  letter-spacing: -0.01em;
-  writing-mode: vertical-rl;
-  rotate: 180deg;
-}
-.organization .description { left: 75.5%; width: 12rem; }
 .slash {
   position: absolute;
-  left: -2%;
-  right: -4%;
+  left: 0;
+  right: 0;
   bottom: -0.17em;
   height: 0.1em;
   background: var(--slash);
-  clip-path: var(--blade);
-  transform: rotate(-2deg) scaleX(0);
+  transform: scaleX(0);
   transform-origin: 0 50%;
   transition: transform 320ms var(--out);
 }
-.organization .slash {
-  inset: -2% -0.1em -2% auto;
-  width: 0.09em;
-  height: auto;
-  clip-path: polygon(0 0, 88% 2%, 100% 100%, 12% 97%);
-  transform: rotate(1deg) scaleY(0);
-  transform-origin: 50% 0;
-}
-.side.organization input:checked ~ .word .slash { transform: rotate(1deg) scaleY(1); }
-.side input:checked ~ .word .slash { transform: rotate(-2deg) scaleX(1); }
-.side input:focus-visible ~ .word { outline: 4px solid var(--slash); outline-offset: 1.25rem; }
+.side input:checked ~ .text .slash { transform: scaleX(1); }
+.side input:focus-visible ~ .text .word { outline: 3px solid var(--slash); outline-offset: 0.75rem; }
 
 /* ---- Continue ---- */
 .go { position: absolute; z-index: 8; left: 50%; bottom: 1.5rem; translate: -50% 0; }
@@ -267,62 +246,56 @@
 .go button:not(:disabled):active { background: var(--button-fill); border-color: var(--button-fill); color: var(--black); }
 .go button:focus-visible { outline: 3px solid var(--amber); outline-offset: 5px; }
 
-/* ---- Picked: both cuts move to give that panel the room ---- */
-.stage[data-role="client"] { --a1: 52%; --a2: 38%; --b1: 84%; --b2: 70%; }
+/* ---- Picked: the lines move to give that panel the room ---- */
+.stage[data-role="client"] { --a: 40cqw; --b: 70cqw; }
 .stage[data-role="client"] .crowd { transform: none; animation: jump 340ms ease-in-out 250ms 3; }
 .stage[data-role="musician"] .performers { transform: none; animation: jump 420ms ease-in-out 250ms 3; }
-.stage[data-role="musician"] .mark { animation: beat 380ms ease-in-out 250ms 4; }
-.stage[data-role="musician"] { --a1: 33%; --a2: 19%; --b1: 86%; --b2: 72%; }
-.stage[data-role="organization"] { --a1: 37%; --a2: 23%; --b1: 69%; --b2: 55%; }
+.stage[data-role="musician"] { --a: 30cqw; --b: 70cqw; }
+.stage[data-role="organization"] { --a: 30cqw; --b: 60cqw; }
 .stage[data-role="organization"] .choir { transform: none; animation: sway 520ms ease-in-out 250ms 3; }
 
 @media (hover: hover) and (pointer: fine) {
-  .stage:not([data-role]):has(.hire input:hover) { --a1: 45%; --a2: 31%; }
-  .stage:not([data-role]):has(.play input:hover) { --a1: 39%; --a2: 25%; --b1: 83%; --b2: 69%; }
-  .stage:not([data-role]):has(.organization input:hover) { --b1: 78%; --b2: 64%; }
+  .stage:not([data-role]):has(.hire input:hover) { --a: 35.5cqw; --b: 68cqw; }
+  .stage:not([data-role]):has(.play input:hover) { --a: 32cqw; --b: 68cqw; }
+  .stage:not([data-role]):has(.organization input:hover) { --a: 32cqw; --b: 64.5cqw; }
   .go button:not(:disabled):hover { background: var(--button-fill); border-color: var(--button-fill); color: var(--black); }
 }
 
-@keyframes cut { from { clip-path: polygon(0 0, 118% 0, 100% 100%, 0 100%); } }
-@keyframes cut-organization { from { clip-path: polygon(114% 0, 100% 0, 100% 100%, 100% 100%); } }
+@keyframes cut { from { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes cut-organization { from { clip-path: polygon(100% 0, 100% 0, 100% 100%, 100% 100%); } }
 @keyframes rise { from { transform: translateY(0.25em); opacity: 0; } }
 /* A few beats, then still. `translate`/`rotate` leave the transform above alone. */
 @keyframes jump { 50% { translate: 0 -5%; } }
-/* Both copies of the G pulse together, so the colour swap stays lined up. */
-@keyframes beat { 50% { scale: 1.05; } }
 @keyframes sway { 25% { translate: -1.5% 0; } 75% { translate: 1.5% 0; } }
 
-@media (max-width: 80rem) {
-  .description { width: 11rem; font-size: 1rem; }
-  .hire .description { width: 9.25rem; }
-  .organization .description { width: 8.5rem; }
-  .side input:focus-visible ~ .word { outline-width: 3px; outline-offset: 0; }
-}
-
-/* ---- Stacked: the same three panels, cut across instead of down.
-   Here 1 is where a cut meets the left edge and 2 the right. ---- */
+/* ---- Stacked: the same three panels, divided across instead of down. ---- */
 @media (max-width: 60rem) {
   .stage {
     min-height: 41.5rem;
-    --word: clamp(5.25rem, 26vw, 10rem);
-    --a1: 45%;
-    --a2: 37%;
-    --b1: 74%;
-    --b2: 67%;
-    --hire-shape: polygon(0 0, 100% 0, 100% var(--a2), 0 var(--a1));
-    --play-shape: polygon(0 var(--a1), 100% var(--a2), 100% var(--b2), 0 var(--b1));
-    --organization-shape: polygon(0 var(--b1), 100% var(--b2), 100% 100%, 0 100%);
+    --word: min(20vw, 8rem, 13svh);
+    /* The question sits above the first panel's text and the button below the
+       last one's, so the three share what is left between them equally. */
+    --head: 6.5rem;
+    --foot: 5rem;
+    --third: calc((100cqh - var(--head) - var(--foot)) / 3);
+    --rest-a: calc(var(--head) + var(--third));
+    --rest-b: calc(var(--head) + var(--third) * 2);
+    --move: 1.75cqh;
+    --a: var(--rest-a);
+    --b: var(--rest-b);
+    --hire-shape: polygon(0 0, 100% 0, 100% var(--a), 0 var(--a));
+    --play-shape: polygon(0 var(--a), 100% var(--a), 100% var(--b), 0 var(--b));
+    --organization-shape: polygon(0 var(--b), 100% var(--b), 100% 100%, 0 100%);
   }
-  .stage[data-role="client"] { --a1: 46%; --a2: 41%; --b1: 75%; --b2: 69%; }
-  .stage[data-role="musician"] { --a1: 44%; --a2: 33%; --b1: 75%; --b2: 71%; }
-  .stage[data-role="organization"] { --a1: 45%; --a2: 35%; --b1: 73%; --b2: 60%; }
+  .stage[data-role="client"] { --a: calc(var(--rest-a) + var(--move)); --b: calc(var(--rest-b) + var(--move) / 2); }
+  .stage[data-role="musician"] { --a: calc(var(--rest-a) - var(--move)); --b: calc(var(--rest-b) + var(--move)); }
+  .stage[data-role="organization"] { --a: calc(var(--rest-a) - var(--move) / 2); --b: calc(var(--rest-b) - var(--move)); }
   .hireLayer { animation-name: cut-stacked; }
   .organizationLayer { animation-name: cut-organization-stacked; }
-  .mark { height: auto; width: min(80%, 34rem); left: 92%; top: 52%; }
-  /* Each picture stands on its own panel's lower cut, faint enough to read over. */
+  /* Each picture stands on its own panel's lower line, faint enough to read over. */
   .art { width: 100%; opacity: 0.3; }
-  .crowd { bottom: 55%; height: 26%; }
-  .performers { left: 0; bottom: 26%; opacity: 0.6; }
+  .crowd { bottom: calc(100% - var(--rest-a) - 3.5cqh); height: 26%; }
+  .performers { left: 0; bottom: calc(100% - var(--rest-b) - 3.5cqh); opacity: 0.6; }
   .choir { height: 24%; }
   :global(.dark) .crowd,
   :global(.dark) .choir { opacity: 0.6; }
@@ -332,30 +305,27 @@
   .stage .login:focus-visible { outline-color: var(--hire-ink); }
   .question { top: 4.5rem; }
   .question h1 { font-size: clamp(1.25rem, 6.1vw, 2.25rem); max-width: none; }
-  .hire .word { top: 6.75rem; font-size: var(--word); }
-  .hire .description { top: calc(6.75rem + var(--word) * 0.97 + 0.5rem); }
-  .play .word,
-  .play .description { left: var(--edge); }
-  .play .word { top: 47%; font-size: calc(var(--word) * 0.94); }
-  .play .description { top: calc(47% + var(--word) * 0.97 + 0.5rem); }
-  .organization .word { top: 76.5%; right: auto; left: var(--edge); font-size: clamp(2.75rem, 13.5vw, 6rem); line-height: 0.8; writing-mode: horizontal-tb; rotate: none; }
-  .organization .description { top: calc(76.5% + clamp(2.75rem, 13.5vw, 6rem) * 0.97 + 0.375rem); left: var(--edge); width: auto; font-size: 0.875rem; }
-  .organization .slash { inset: auto -3% -0.17em -2%; width: auto; height: 0.1em; clip-path: var(--blade); transform: rotate(-1deg) scaleX(0); transform-origin: 0 50%; }
-  .side.organization input:checked ~ .word .slash { transform: rotate(-1deg) scaleX(1); }
-  .side input:focus-visible ~ .word { outline-width: 3px; outline-offset: 0.375rem; }
-  .description,
-  .hire .description { width: 10.5rem; font-size: 1rem; line-height: 1.35; }
+  .text,
+  .play .text,
+  .organization .text { --x: 50cqw; --half: 50%; }
+  .hire .text { --y: calc((var(--head) + var(--a)) / 2); }
+  .play .text { --y: calc((var(--a) + var(--b)) / 2); }
+  .organization .text { --y: calc((var(--b) + 100cqh - var(--foot)) / 2); }
+  .description { max-width: min(22rem, 100cqw - var(--edge) * 2); font-size: 1rem; line-height: 1.35; }
+  .side input:focus-visible ~ .text .word { outline-offset: 0.375rem; }
   .go { left: var(--edge); right: var(--edge); bottom: 1rem; translate: none; }
   .go button { width: 100%; min-height: 3.5rem; background: var(--organization-bg); }
 }
-@keyframes cut-stacked { from { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 112%); } }
-@keyframes cut-organization-stacked { from { clip-path: polygon(0 112%, 100% 100%, 100% 100%, 0 112%); } }
+@keyframes cut-stacked { from { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes cut-organization-stacked { from { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); } }
 
+/* Taller screens have slack around the text, so the lines can move further. */
+@media (max-width: 60rem) and (min-height: 50rem) {
+  .stage { --move: 3cqh; }
+}
 @media (min-width: 37.5rem) and (max-width: 60rem) {
-  .mark { left: 74%; }
-  .description,
-  .hire .description { width: 15rem; font-size: 1.125rem; }
-  .organization .description { font-size: 1.125rem; }
+  .stage { --head: 7.5rem; }
+  .description { font-size: 1.125rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

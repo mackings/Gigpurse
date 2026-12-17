@@ -12,7 +12,6 @@
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 4vw, 4.5rem);
-  --slope: clamp(1.5rem, 4vw, 4rem);
 
   --hero-bg: var(--teal);
   --hero-panel: #0c4037;
@@ -60,12 +59,11 @@
 
 /* ---- Hero: the search is the main act ---- */
 .hero {
-  --top: 64%;
-  --bottom: 53%;
+  --cut: 62%;
   position: relative;
   isolation: isolate;
   margin-top: -4rem;
-  padding: calc(4rem + clamp(1.25rem, 2.5vw, 2.5rem)) var(--edge) calc(var(--slope) + clamp(1.5rem, 2.5vw, 2.25rem));
+  padding: calc(4rem + clamp(1.25rem, 2.5vw, 2.5rem)) var(--edge) clamp(2.5rem, 5vw, 4.5rem);
   background: var(--hero-bg);
   color: var(--hero-ink);
 }
@@ -74,18 +72,18 @@
   z-index: -2;
   inset: 0;
   background: var(--hero-panel);
-  clip-path: polygon(var(--top) 0, 100% 0, 100% 100%, var(--bottom) 100%);
+  clip-path: inset(0 0 0 var(--cut));
   transition: clip-path 650ms var(--in-out);
   animation: cut 900ms var(--in-out) backwards;
 }
-/* The cut makes room as soon as you start searching. */
-.hero:has(input:focus) { --top: 69%; --bottom: 59%; }
-/* Starts below the top bar, so its links never run across the G. */
+/* The line makes room as soon as you start searching. */
+.hero:has(input:focus) { --cut: 65%; }
+/* Between the top bar and the hero's edge, so the whole G always shows. */
 .mark {
   position: absolute;
-  top: 5rem;
-  right: 7%;
-  width: min(26vw, 30rem);
+  top: 4.5rem;
+  right: 16%;
+  bottom: 1.25rem;
   aspect-ratio: 1619 / 1722;
   background: var(--hero-mark);
   mask: url("/brand/signup/mark.webp") center / 100% 100% no-repeat;
@@ -95,7 +93,7 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: min(42%, 44rem);
+  width: 26%;
   aspect-ratio: 1900 / 900;
   background: var(--hero-art);
   mask: url("/brand/signup/performers.webp") center / 100% 100% no-repeat;
@@ -197,10 +195,8 @@
 /* ---- Results ---- */
 .results {
   position: relative;
-  margin-top: calc(var(--slope) * -1);
-  padding: calc(var(--slope) + 1.5rem) var(--edge) 5rem;
+  padding: 1.5rem var(--edge) 5rem;
   background: var(--paper);
-  clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
 }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 1rem; }
 .empty {
@@ -220,21 +216,19 @@
   .show:hover { background: var(--highlight); color: var(--black); }
 }
 
-@keyframes cut { from { clip-path: polygon(112% 0, 100% 0, 100% 100%, 101% 100%); } }
+@keyframes cut { from { clip-path: inset(0 0 0 100%); } }
 @keyframes beat { 50% { scale: 1.04; } }
 @keyframes walk-on { from { transform: translateY(40%); } }
 @keyframes rise { from { transform: translateY(1.25rem); opacity: 0; } }
 
 @media (max-width: 60rem) {
-  .hero,
-  .hero:has(input:focus) { --top: 82%; --bottom: 58%; }
-  .hero { padding-bottom: calc(var(--slope) + 9.5rem); }
+  .hero { padding-bottom: 10rem; }
   .copy { max-width: none; }
-  .mark { top: auto; bottom: 1rem; right: 12%; width: 7.75rem; }
-  .performers { right: 0; width: min(78%, 19rem); }
-  .panel { clip-path: polygon(0 calc(100% - 8.5rem), 100% calc(100% - 10.5rem), 100% 100%, 0 100%); animation-name: cut-stacked; }
+  .mark { top: auto; bottom: 0.625rem; right: 8%; width: 6.75rem; }
+  .performers { right: auto; left: 0; width: min(62%, 17rem); }
+  .panel { clip-path: inset(calc(100% - 8.5rem) 0 0 0); animation-name: cut-stacked; }
 }
-@keyframes cut-stacked { from { clip-path: polygon(0 100%, 100% 100%, 100% 100%, 0 100%); } }
+@keyframes cut-stacked { from { clip-path: inset(100% 0 0 0); } }
 @media (max-width: 37.5rem) {
   .controls { gap: 0.5rem; }
   .search { gap: 0.5rem; padding-inline: 0.75rem; }

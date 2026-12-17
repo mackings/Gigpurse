@@ -36,7 +36,7 @@
 }
 
 /* At the top of the homepage in light mode, whatever sits on the cream side of
-   the hero's cut needs dark ink rather than white. */
+   the hero's line needs dark ink rather than white. */
 .onCream { display: none; }
 :global(html:not(.dark)) .overCream:not(.filled) .onCream { display: block; }
 :global(html:not(.dark)) .overCream:not(.filled) .onDark { display: none; }
@@ -48,7 +48,7 @@
   :global(html:not(.dark)) .overCream:not(.filled) .outlined { border-color: #104e43; }
   :global(html:not(.dark)) .overCream:not(.filled) .outlined:not(:hover, :active) { background: #104e43; color: #fff; }
 }
-/* Between these widths the hero's cut passes just after Pricing (see --top in
+/* Between these widths the hero's line passes just after Pricing (see --cut in
    landing.module.css), so those two links are on the cream. */
 @media (min-width: 60.01rem) and (max-width: 75rem) {
   :global(html:not(.dark)) .overCream:not(.filled) :is(.first, .second) { --accent: rgb(16 78 67 / 0.12); color: #1a1a1a; }

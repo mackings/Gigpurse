@@ -11,9 +11,6 @@
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --edge: clamp(1.25rem, 4vw, 4.5rem);
-  --slope: clamp(1.5rem, 4vw, 4rem);
-  --blade: polygon(0 10%, 100% 0, 98.5% 88%, 1.5% 100%);
-  --chip: polygon(0 10%, 100% 0, 95% 90%, 5% 100%);
 
   /* Loud panels: hero and closing section */
   --loud-bg: var(--cream);
@@ -90,17 +87,15 @@
   padding: 0.5rem 1rem 0.5625rem;
   background: var(--slab-bg);
   color: var(--slab-ink);
-  clip-path: var(--blade);
   font-weight: 500;
   line-height: 1.2;
 }
 .tag svg { width: 1.125rem; height: 1.125rem; flex: none; }
 .lede { max-width: 34rem; color: var(--loud-text); font-size: 1.1875rem; }
-/* One outlined button, two destinations. The slanted divider slides towards the
+/* One outlined button, two destinations. The divider slides towards the
    half you point at, and that half fills in. */
 .split {
-  --divide-top: 52%;
-  --divide-bottom: 48%;
+  --divide: 50%;
   --left: var(--loud-bg);
   --right: var(--talent-bg);
   position: relative;
@@ -123,12 +118,12 @@
 .split::after {
   z-index: -2;
   background: var(--line);
-  clip-path: polygon(0 0, calc(var(--divide-top) + 3px) 0, calc(var(--divide-bottom) + 3px) 100%, 0 100%);
+  clip-path: inset(0 calc(100% - var(--divide) - 3px) 0 0);
 }
 .split::before {
   z-index: -1;
   background: var(--left);
-  clip-path: polygon(0 0, var(--divide-top) 0, var(--divide-bottom) 100%, 0 100%);
+  clip-path: inset(0 calc(100% - var(--divide)) 0 0);
 }
 .split a {
   display: flex;
@@ -160,14 +155,13 @@
 
 /* ---- Hero ---- */
 .hero {
-  /* Where the cut meets the top and bottom edges. */
-  --top: 62%;
-  --bottom: 50%;
+  /* Where the straight dividing line stands. */
+  --cut: 62%;
   position: relative;
   isolation: isolate;
   margin-top: -4rem;
   min-height: min(100svh, 66rem);
-  padding: calc(4rem + clamp(1.25rem, 3svh, 3.5rem)) var(--edge) calc(var(--slope) + 2rem);
+  padding: calc(4rem + clamp(1.25rem, 3svh, 3.5rem)) var(--edge) 2rem;
   display: flex;
   align-items: center;
   overflow: clip;
@@ -180,13 +174,13 @@
   --band: var(--loud-art);
   z-index: -1;
   background: var(--loud-bg);
-  clip-path: polygon(0 0, var(--top) 0, var(--bottom) 100%, 0 100%);
+  clip-path: inset(0 calc(100% - var(--cut)) 0 0);
   transition: clip-path 650ms var(--in-out);
   animation: cut 1000ms var(--in-out) backwards;
 }
 .heroMark {
   position: absolute;
-  left: 79%;
+  left: calc(var(--cut) + 6%);
   top: 44%;
   height: min(84%, 40vw);
   aspect-ratio: 1619 / 1722;
@@ -207,7 +201,7 @@
   animation: walk-on 800ms var(--out) 350ms backwards;
 }
 /* Light ink on black turns faces into negatives, so here everyone stands on the teal. */
-:global(.dark) .heroBand { width: 46%; }
+:global(.dark) .heroBand { width: calc(100% - var(--cut)); }
 .heroCopy { max-width: 46rem; }
 .heroCopy > * { animation: rise 700ms var(--out) backwards; }
 .heroCopy > :nth-child(2) { animation-delay: 80ms; }
@@ -228,7 +222,6 @@
   padding: 0.02em 0.16em 0.12em 0.12em;
   background: var(--slab-bg);
   color: var(--slab-ink);
-  clip-path: polygon(0 5%, 100% 0, 98.5% 94%, 0.8% 100%);
 }
 :global(html:not(.dark)) .headline .slab { color: var(--cream); }
 .hero .split { margin-block: 1.75rem 2rem; }
@@ -240,14 +233,13 @@
 .rating {
   position: absolute;
   right: var(--edge);
-  bottom: calc(var(--slope) + 1.75rem);
+  bottom: 1.75rem;
   display: flex;
   align-items: center;
   gap: 0.875rem;
   padding: 0.875rem 1.5rem 0.9375rem 1.25rem;
   background: var(--cream);
   color: var(--black);
-  clip-path: var(--blade);
   animation: rise 600ms var(--out) 900ms backwards;
 }
 .initials { display: flex; }
@@ -268,24 +260,27 @@
 .rating svg { width: 1.125rem; height: 1.125rem; fill: var(--amber); color: var(--amber); }
 .rating strong { font-weight: 700; }
 
-/* ---- How it works: clients on one side of the cut, talent on the other ---- */
+/* Closes the hairline a fractional height can leave between two sections. */
+.how,
+.categories,
+.cta { margin-top: -1px; }
+
+/* ---- How it works: clients on one side of the line, talent on the other ---- */
 .how {
   position: relative;
   isolation: isolate;
-  margin-top: calc(var(--slope) * -1);
-  padding: calc(var(--slope) + 4.5rem) var(--edge) calc(var(--slope) + 5rem);
+  padding: 4.5rem var(--edge) 5rem;
   background: var(--paper);
-  clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
 }
 .howSeam {
   position: absolute;
   z-index: -1;
   inset: 0;
   background: var(--seam);
-  clip-path: polygon(112% 0, 112% 0, 102% 100%, 102% 100%);
+  clip-path: inset(0 0 0 100%);
   transition: clip-path 1000ms var(--in-out);
 }
-.how[data-in-view] .howSeam { clip-path: polygon(56% 0, 112% 0, 102% 100%, 46% 100%); }
+.how[data-in-view] .howSeam { clip-path: inset(0 0 0 52%); }
 .howGrid { display: grid; grid-template-columns: 41% 37%; justify-content: space-between; gap: 3.5rem 0; align-items: end; }
 .how .title { color: var(--paper-ink); }
 .howIntro { max-width: 26rem; color: var(--seam-text); font-size: 1.25rem; }
@@ -302,7 +297,7 @@
   transition-delay: calc(300ms + var(--i) * 70ms);
 }
 .how[data-in-view] .steps li { transform: none; opacity: 1; }
-.stepIcon { display: grid; place-items: center; height: 3.5rem; background: var(--step-bg); color: var(--step-ink); clip-path: var(--chip); }
+.stepIcon { display: grid; place-items: center; height: 3.5rem; background: var(--step-bg); color: var(--step-ink); }
 .stepIcon svg { width: 1.5rem; height: 1.5rem; }
 .steps h4 { margin-bottom: 0.25rem; font-size: clamp(1.75rem, 2.4vw, 2.25rem); font-weight: 600; font-stretch: 75%; line-height: 1; letter-spacing: -0.01em; }
 .steps li p { max-width: 28rem; }
@@ -311,13 +306,11 @@
 .forTalent { --step-bg: var(--seam-step-bg); --step-ink: var(--seam-step-ink); color: var(--seam-ink); }
 .forTalent li p { color: var(--seam-text); }
 
-/* ---- Categories: a wall of slanted posters; the one you point at opens up ---- */
+/* ---- Categories: a wall of posters; the one you point at opens up ---- */
 .categories {
   position: relative;
-  margin-top: calc(var(--slope) * -1);
-  padding: calc(var(--slope) + 5rem) 0 calc(var(--slope) + 5.5rem);
+  padding: 5rem 0 5.5rem;
   background: var(--wall);
-  clip-path: polygon(0 0, 100% var(--slope), 100% 100%, 0 100%);
 }
 .categoriesHead { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; margin-bottom: 3rem; padding-inline: var(--edge); }
 .categories .title { margin-bottom: 1rem; color: var(--wall-ink); }
@@ -335,31 +328,27 @@
   text-underline-offset: 0.3em;
 }
 .allLink svg { width: 1.25rem; height: 1.25rem; transition: transform 200ms var(--out); }
-.wall { --lean: 4.5rem; display: flex; height: 36rem; overflow: clip; }
+.wall { display: flex; gap: 0.5rem; height: 36rem; overflow: clip; }
 .wall li {
   flex: 1 1 0;
   min-width: 0;
-  margin-right: calc(var(--lean) * -1 + 0.5rem);
   transform: translateY(3rem);
   opacity: 0;
   transition: flex-grow 500ms var(--out), transform 700ms var(--out), opacity 400ms ease;
   transition-delay: 0ms, calc(var(--i) * 60ms), calc(var(--i) * 60ms);
 }
 .wall li:first-child { flex-grow: 1.4; }
-.wall li:last-child { margin-right: 0; }
 .categories[data-in-view] .wall li { transform: none; opacity: 1; }
 .poster {
   --tint: var(--tint-a);
   position: relative;
   display: block;
   height: 100%;
+  overflow: clip;
   background: var(--tint);
   color: var(--white);
-  clip-path: polygon(var(--lean) 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%);
 }
 .wall li:nth-child(even) .poster { --tint: #1b7d6c; }
-.wall li:first-child .poster { clip-path: polygon(0 0, 100% 0, calc(100% - var(--lean)) 100%, 0 100%); }
-.wall li:last-child .poster { clip-path: polygon(var(--lean) 0, 100% 0, 100% 100%, 0 100%); }
 /* Printed in one ink until you point at it, then the photo's own colours. */
 .posterPhoto { object-fit: cover; filter: grayscale(1) contrast(1.2) brightness(1.5); mix-blend-mode: multiply; transition: transform 700ms var(--out); }
 .poster::after { content: ""; position: absolute; inset: 35% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / 0.85) 65%); }
@@ -367,29 +356,28 @@
   position: absolute;
   z-index: 1;
   top: 1.5rem;
-  left: calc(var(--lean) + 1rem);
+  left: 1.5rem;
   display: grid;
   place-items: center;
   width: 3rem;
   height: 3rem;
   background: var(--cream);
   color: var(--black);
-  clip-path: var(--chip);
 }
 .wall li:first-child .posterIcon { left: var(--edge); }
 .posterIcon svg { width: 1.375rem; height: 1.375rem; }
 .posterText {
   position: absolute;
   z-index: 1;
-  left: 2.25rem;
+  left: 1.5rem;
   bottom: 1.5rem;
   display: grid;
   align-content: start;
   gap: 0.375rem;
-  width: calc(100% - var(--lean) - 2.75rem);
+  width: calc(100% - 3rem);
   min-height: 11rem;
 }
-.wall li:first-child .posterText { left: var(--edge); width: calc(100% - var(--lean) - var(--edge)); }
+.wall li:first-child .posterText { left: var(--edge); width: calc(100% - var(--edge) - 1.5rem); }
 .posterCount { font-size: 1.125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .posterText h3 { font-size: clamp(1.2rem, 2vw, 2.5rem); font-weight: 600; font-stretch: 75%; line-height: 0.95; letter-spacing: -0.015em; }
 .posterDescription { max-width: 17rem; font-size: 1rem; line-height: 1.4; }
@@ -398,11 +386,10 @@
 .cta {
   position: relative;
   isolation: isolate;
-  margin-top: calc(var(--slope) * -1);
-  padding: calc(var(--slope) + 5rem) var(--edge) clamp(15rem, 22vw, 22rem);
+  overflow: clip;
+  padding: 5rem var(--edge) clamp(15rem, 22vw, 22rem);
   background: var(--loud-bg);
   color: var(--loud-ink);
-  clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
 }
 /* In light mode the page closes on teal. */
 :global(html:not(.dark)) .cta {
@@ -446,8 +433,8 @@
 .cta[data-in-view] .ctaMark { animation: beat 360ms ease-in-out 450ms 4; }
 
 @media (hover: hover) and (pointer: fine) {
-  .split:has(.hireLink:hover) { --left: var(--button-bg); --divide-top: 58%; --divide-bottom: 54%; }
-  .split:has(.talentLink:hover) { --right: var(--button-bg); --divide-top: 46%; --divide-bottom: 42%; }
+  .split:has(.hireLink:hover) { --left: var(--button-bg); --divide: 55%; }
+  .split:has(.talentLink:hover) { --right: var(--button-bg); --divide: 45%; }
   .split a:hover { color: var(--black); }
   :global(html:not(.dark)) .split:has(.hireLink:hover) { --right: var(--teal); }
   :global(html:not(.dark)) .split:has(.hireLink:hover) .talentLink { color: var(--white); }
@@ -455,9 +442,6 @@
   :global(html:not(.dark)) .split:has(.talentLink:hover) .hireLink { color: var(--white); }
   .hireLink:hover svg,
   .allLink:hover svg { transform: translateX(4px); }
-  /* The big cut leans the same way. Its top stays put, under the top bar's links. */
-  .hero:has(.hireLink:hover) { --bottom: 58%; }
-  .hero:has(.talentLink:hover) { --bottom: 43%; }
   .wall:hover li { flex-grow: 1; }
   .wall li:hover { flex-grow: 2.1; }
   .poster:hover .posterPhoto { filter: none; mix-blend-mode: normal; transform: scale(1.04); }
@@ -465,42 +449,42 @@
 .wall:has(a:focus-visible) li { flex-grow: 1; }
 .wall li:has(a:focus-visible) { flex-grow: 2.1; }
 .poster:focus-visible .posterPhoto { filter: none; mix-blend-mode: normal; }
-/* The slanted clip would hide an outline, so focus underlines the name instead. */
+/* The wall clips its edges and would hide an outline, so focus underlines the name instead. */
 .poster:focus-visible h3 { text-decoration: underline 4px; text-underline-offset: 0.15em; }
 
-@keyframes cut { from { clip-path: polygon(0 0, 118% 0, 102% 100%, 0 100%); } }
+@keyframes cut { from { clip-path: inset(0); } }
 @keyframes rise { from { transform: translateY(1.25rem); opacity: 0; } }
 @keyframes walk-on { from { transform: translateY(40%); } }
 @keyframes beat { 50% { scale: 1.04; } }
 @keyframes jump { 50% { translate: 0 -4%; } }
 
-/* Keep the top of the cut in a gap between the top bar's links, never through one. */
+/* Keep the line in a gap between the top bar's links, never through one. */
 @media (min-width: 75.01rem) and (max-width: 88rem) {
-  .hero { --top: calc(100% - 34.75rem); --bottom: 46%; }
+  .hero { --cut: calc(100% - 34.75rem); }
 }
 @media (min-width: 60.01rem) and (max-width: 75rem) {
-  .hero { --top: calc(100% - 16.3rem - 4vw); --bottom: 52%; }
+  .hero { --cut: calc(100% - 16.3rem - 4vw); }
 }
 
 @media (max-width: 80rem) {
-  .wall { --lean: 2.75rem; }
-  .posterText { left: 1.25rem; width: calc(100% - var(--lean) - 1.5rem); min-height: 12.5rem; }
+  .posterIcon { left: 1.25rem; }
+  .posterText { left: 1.25rem; width: calc(100% - 2.5rem); min-height: 12.5rem; }
   .posterDescription { font-size: 0.9375rem; }
 }
 
 /* ---- Stacked ---- */
 @media (max-width: 60rem) {
-  .hero { --art: clamp(17rem, 58vw, 30rem); min-height: 0; padding-block: 5.5rem calc(var(--art) + var(--slope) + 2.5rem); }
+  .hero { --art: clamp(17rem, 58vw, 30rem); min-height: 0; padding-block: 5.5rem calc(var(--art) + 2.5rem); }
   .heroFront {
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--art) - var(--slope) - 2rem), 0 calc(100% - var(--art) - var(--slope) + 1rem));
+    clip-path: inset(0 0 calc(var(--art) + 0.5rem) 0);
     animation-name: cut-stacked;
   }
-  .heroMark { top: auto; bottom: calc(var(--slope) - 2rem); left: 70%; width: min(64vw, 27rem); height: auto; translate: -50% 0; }
+  .heroMark { top: auto; bottom: 2.5rem; left: 70%; width: min(64vw, 27rem); height: auto; translate: -50% 0; }
   .heroBand,
   :global(.dark) .heroBand { right: -12%; width: 124%; }
-  .heroBand { bottom: 0.5rem; }
   .headline { font-size: clamp(2.75rem, 14.2vw, 8rem); }
-  .rating { right: auto; left: var(--edge); bottom: calc(var(--slope) + 0.25rem); }
+  /* The edge keeps the cream strip apart from the cream G behind it. */
+  .rating { right: auto; left: var(--edge); bottom: 1.25rem; box-shadow: 0 0 0 4px var(--teal); }
 
   .how { padding-bottom: 0; }
   .howSeam { display: none; }
@@ -509,35 +493,30 @@
   .forClients { margin-top: 2rem; }
   .forTalent {
     margin: 2rem calc(var(--edge) * -1) 0;
-    padding: calc(var(--slope) + 2.5rem) var(--edge) calc(var(--slope) + 4rem);
+    padding: 2.5rem var(--edge) 4rem;
     background: var(--seam);
-    clip-path: polygon(0 var(--slope), 100% 0, 100% 100%, 0 100%);
   }
 
-  .categories { padding-block: calc(var(--slope) + 3.5rem); }
+  .categories { padding-block: 3.5rem; }
   .categoriesHead { display: grid; justify-items: start; gap: 0.75rem; margin-bottom: 2rem; }
-  /* The posters lie on their sides and overlap along the slant. */
-  .wall { --lean: 1.75rem; display: block; height: auto; }
-  .wall li,
-  .wall li:last-child { height: 14rem; margin: 0 0 calc(var(--lean) * -1 + 0.375rem); }
-  .wall li:first-child { height: 17rem; }
-  .wall li .poster,
-  .wall li:first-child .poster,
-  .wall li:last-child .poster { clip-path: polygon(0 var(--lean), 100% 0, 100% calc(100% - var(--lean)), 0 100%); }
+  /* The posters lie on their sides. */
+  .wall { display: grid; gap: 0.375rem; height: auto; }
+  .wall li { height: 12.5rem; }
+  .wall li:first-child { height: 15.5rem; }
   .wall li .posterText,
-  .wall li:first-child .posterText { left: var(--edge); bottom: 2.5rem; width: calc(100% - var(--edge) * 2); min-height: 0; gap: 0.25rem; }
+  .wall li:first-child .posterText { left: var(--edge); bottom: 1.25rem; width: calc(100% - var(--edge) * 2); min-height: 0; gap: 0.25rem; }
   .wall li .posterIcon,
-  .wall li:first-child .posterIcon { top: calc(var(--lean) + 0.75rem); left: var(--edge); }
+  .wall li:first-child .posterIcon { top: 1.25rem; left: var(--edge); }
   .posterText h3 { font-size: 2.25rem; }
   .posterCount { position: absolute; right: 0; bottom: 0; }
   .posterDescription { max-width: 75%; }
 
-  .cta { padding-top: calc(var(--slope) + 3.5rem); padding-bottom: 17rem; }
+  .cta { padding-top: 3.5rem; padding-bottom: 17rem; }
   .cta .title { font-size: clamp(3rem, 14vw, 7rem); }
   .ctaCrowd { mask-size: auto 100%, 100% 100%; }
-  .ctaMark { top: auto; right: -18%; bottom: -2rem; width: min(90vw, 32rem); }
+  .ctaMark { top: auto; right: -18%; bottom: -2rem; width: min(90vw, 23rem); }
 }
-@keyframes cut-stacked { from { clip-path: polygon(0 0, 100% 0, 100% 105%, 0 112%); } }
+@keyframes cut-stacked { from { clip-path: inset(0); } }
 
 @media (max-width: 37.5rem) {
   .split { width: 100%; }

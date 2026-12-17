@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import styles from "./landing.module.css";
 
-// One outlined button with two destinations. The slanted divider slides
+// One outlined button with two destinations. The divider slides
 // towards whichever half you point at, like the sides on /role-selection.
 export default function SplitButton({ talentLabel }) {
   return (
