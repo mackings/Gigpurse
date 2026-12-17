@@ -140,8 +140,8 @@ function ApplicantRow({ app, jobStatus, contractId, onHire, isHiring, onShortlis
                     <div className="space-y-2">
                       <p>
                         You&apos;ll pay {formatMoney(app.price_bid * (1 + clientRate))} into escrow now: their bid of{" "}
-                        {formatMoney(app.price_bid)} plus GigPurse&apos;s {Math.round(clientRate * 100)}% fee. PayPetal may add a
-                        processing fee at checkout.
+                        {formatMoney(app.price_bid)} plus a {Math.round(clientRate * 100)}% service charge. Payment
+                        processing fees may be added at checkout.
                       </p>
                       <p>
                         The money stays in escrow until you release it. The hire is confirmed once you&apos;ve paid; until then

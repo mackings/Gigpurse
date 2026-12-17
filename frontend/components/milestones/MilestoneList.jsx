@@ -91,14 +91,14 @@ function moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, cli
     case "accepted":
       if (isSettlement) {
         return client
-          ? `A moderator ordered this payment. You pay ${formatMoney(m.amount)} with no GigPurse fee (PayPetal may add a processing fee at checkout), and it goes straight to the talent.`
+          ? `A moderator ordered this payment. You pay ${formatMoney(m.amount)} with no service charge (payment processing fees may be added at checkout), and it goes straight to the talent.`
           : `A moderator ordered this payment. You'll receive the full ${formatMoney(m.amount)} once the client pays.`;
       }
       if (m.stages?.length && !client) {
         return `Waiting for the client to pay. Don't start until it's in escrow. It's paid to you in ${m.stages.length} stages, ${formatMoney(talentShare)} in all.`;
       }
       return client
-        ? `${isHire ? "Pay to confirm the hire. " : ""}${m.stages?.length ? `You'll release it in ${m.stages.length} stages. ` : ""}You pay ${formatMoney(m.amount * (1 + clientRate))} (the agreed price plus GigPurse's ${Math.round(clientRate * 100)}% fee). PayPetal may add a processing fee at checkout. It stays in escrow until you release it.`
+        ? `${isHire ? "Pay to confirm the hire. " : ""}${m.stages?.length ? `You'll release it in ${m.stages.length} stages. ` : ""}You pay ${formatMoney(m.amount * (1 + clientRate))} (the agreed price plus a ${Math.round(clientRate * 100)}% service charge). Payment processing fees may be added at checkout. It stays in escrow until you release it.`
         : `Waiting for the client to pay. Don't start until it's in escrow. You'll receive ${formatMoney(talentShare)} when it's released.`;
     case "funded":
       if (m.stages?.length) {
