@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 const emptyRow = () => ({ title: "", amount: "", due_date: "", due_time: "" });
 
@@ -28,7 +29,7 @@ function combineDateTime(date, time) {
   return new Date(`${date}T${time || "00:00"}`).toISOString();
 }
 
-export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen = false }) {
+export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen = false, dialogClassName }) {
   const [open, setOpen] = useState(defaultOpen);
   const [rows, setRows] = useState([emptyRow()]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -74,7 +75,7 @@ export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen =
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className={cn("sm:max-w-lg", dialogClassName)}>
         <DialogHeader>
           <DialogTitle>Add milestone</DialogTitle>
           <DialogDescription>For more work on this contract. The talent accepts it, then you pay it into escrow.</DialogDescription>
@@ -86,7 +87,7 @@ export default function CreateMilestonesModal({ trigger, onCreate, defaultOpen =
                 <div className="flex items-center justify-between">
                   <Label className="text-xs text-muted-foreground">Milestone {idx + 1}</Label>
                   {rows.length > 1 && (
-                    <button type="button" onClick={() => removeRow(idx)} className="text-destructive">
+                    <button type="button" onClick={() => removeRow(idx)} aria-label={`Remove milestone ${idx + 1}`} className="text-destructive">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}

@@ -17,7 +17,7 @@ import {
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-export default function CounterOfferModal({ trigger, current, onCounter }) {
+export default function CounterOfferModal({ trigger, current, onCounter, dialogClassName }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [price, setPrice] = useState(current?.price ?? "");
@@ -43,7 +43,7 @@ export default function CounterOfferModal({ trigger, current, onCounter }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={dialogClassName}>
         <DialogHeader>
           <DialogTitle>Counter-offer</DialogTitle>
           <DialogDescription>Propose new terms — the other party will need to accept, decline, or counter back.</DialogDescription>

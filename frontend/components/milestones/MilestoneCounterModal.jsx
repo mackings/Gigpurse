@@ -17,7 +17,7 @@ import {
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-export default function MilestoneCounterModal({ trigger, current, onCounter }) {
+export default function MilestoneCounterModal({ trigger, current, onCounter, dialogClassName }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [title, setTitle] = useState(current?.title ?? "");
@@ -43,7 +43,7 @@ export default function MilestoneCounterModal({ trigger, current, onCounter }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={dialogClassName}>
         <DialogHeader>
           <DialogTitle>Counter-offer</DialogTitle>
           <DialogDescription>Propose new terms for this milestone — the other party will need to accept, reject, or counter back.</DialogDescription>

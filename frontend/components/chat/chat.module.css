@@ -1,0 +1,348 @@
+/* Messages and dispute rooms. Colours and type come from the account shell
+   (.page, .sheet and .dialog in components/account/account.module.css). */
+
+/* ---- The page: list, conversation, booking details ---- */
+.messages.messages {
+  --rule: rgb(16 78 67 / 0.22);
+  display: grid;
+  grid-template-columns: 20rem minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  /* Runs under the top bar where there is one; the side rail has none. */
+  margin-top: calc(var(--bar-pull, 4rem) * -1);
+  padding-top: var(--bar-pull, 4rem);
+  background: var(--teal);
+}
+:global(.dark) :is(.messages.messages, .room.room, .sheet.sheet) { --rule: rgb(255 255 255 / 0.16); }
+.messages > * { min-width: 0; min-height: 0; background: var(--paper); }
+.list { display: flex; flex-direction: column; border-right: 2px solid var(--rule); }
+.pane { display: flex; }
+
+/* The three headers are one teal band. */
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 4rem;
+  padding-inline: 1.25rem;
+  background: var(--teal);
+  color: var(--white);
+}
+.head h1 { color: var(--highlight); font-size: var(--d-hero); font-weight: 700; font-stretch: 75%; line-height: 1; letter-spacing: -0.02em; }
+.head h2 { overflow: hidden; color: var(--highlight); font-size: var(--d-heading); font-weight: 600; font-stretch: 75%; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.chatHead { background: var(--panel); }
+.who { flex: 1; min-width: 0; }
+.who p { overflow: hidden; font-size: var(--d-small); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.live::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.375rem; border-radius: 50%; background: #9ca8a5; }
+.live[data-on]::before { background: #34d399; }
+.back { display: none; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; margin-left: -0.75rem; cursor: pointer; }
+.back svg { width: 1.375rem; height: 1.375rem; }
+
+/* On the teal band: an outline, filled once there's something to do. */
+.headButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.125rem 0.875rem 0.25rem;
+  border: 2px solid var(--highlight);
+  color: var(--white);
+  font-size: var(--d-body);
+  font-weight: 500;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.headButton svg { width: 1rem; height: 1rem; }
+.headButton[data-tone="action"] { background: var(--highlight); color: var(--black); }
+.headButton:disabled { opacity: 0.6; }
+.head button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+/* A status pill is drawn for the page colour, so it brings that with it. */
+.onBand { flex: none; background: var(--paper); }
+
+/* ---- The list ---- */
+.search { flex: none; position: relative; border-bottom: 2px solid var(--rule); }
+.search svg { position: absolute; left: 1.25rem; top: 50%; width: 1.125rem; height: 1.125rem; translate: 0 -50%; color: var(--ink); pointer-events: none; }
+.search.search [data-slot="input"] { height: 3rem; padding-left: 3rem; border: 0; box-shadow: none; }
+.search:focus-within { border-bottom-color: var(--ink); }
+.rows { flex: 1; min-height: 0; overflow-y: auto; }
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.row[aria-current] { background: var(--ink); color: var(--ink-text); }
+.row:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.row[aria-current]:focus-visible { outline-color: var(--ink-text); outline-offset: -6px; }
+.line { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; min-width: 0; }
+.line > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line strong { font-size: var(--d-name); font-weight: 500; }
+.line time { flex: none; color: var(--muted-foreground); font-size: var(--d-fine); }
+.preview { color: var(--muted-foreground); font-size: var(--d-small); }
+.row[data-unread] :is(strong, .preview) { color: var(--foreground); font-weight: 600; }
+.row[aria-current] :is(strong, .preview, time) { color: inherit; }
+.count { flex: none; display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding-inline: 0.3125rem; background: var(--orange); color: var(--white); font-size: 0.6875rem; font-weight: 600; }
+:global(.dark) .count { background: var(--amber); color: var(--black); }
+.row[aria-current] .count { background: var(--ink-text); color: var(--ink); }
+
+.face { flex: none; position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--teal); color: var(--white); font-size: var(--d-body); font-weight: 600; }
+.face > svg { width: 1.375rem; height: 1.375rem; }
+.row[aria-current] .face { background: var(--ink-text); color: var(--ink); }
+.head .face { width: 2.5rem; height: 2.5rem; background: var(--highlight); color: var(--teal); }
+:global(.dark) .head .face { color: var(--black); }
+.presence { position: absolute; right: -0.25rem; bottom: -0.25rem; padding: 0.125rem; border-radius: 50%; background: var(--paper); }
+.row .trouble.trouble { background: #be123c; color: var(--white); }
+
+.quiet { display: grid; justify-items: center; gap: 0.75rem; padding: 3rem 1.25rem; color: var(--muted-foreground); text-align: center; text-wrap: balance; }
+
+/* Nothing open yet: the G over the crowd. */
+.blank {
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--white);
+  text-align: center;
+}
+.blank::after { content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 45%; background: #08291f; mask: url("/brand/signup/crowd-wide.webp") bottom / cover no-repeat; }
+.blank > span { width: 7rem; aspect-ratio: 162 / 172; background: var(--highlight); mask: url("/brand/signup/mark.webp") center / contain no-repeat; animation: beat 420ms ease-in-out 300ms 3; }
+.blank h2 { color: var(--highlight); font-size: var(--d-hero); font-weight: 700; font-stretch: 75%; line-height: 1; }
+.blank p { margin-top: -0.625rem; }
+
+/* ---- The conversation ---- */
+.chat { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 22rem; min-width: 0; min-height: 0; }
+.room.room { --rule: rgb(16 78 67 / 0.22); flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--paper); }
+.thread { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 1.25rem; }
+.day { display: flex; align-items: center; gap: 0.875rem; margin-block: 1.25rem 1rem; color: var(--muted-foreground); font-size: var(--d-fine); font-weight: 500; }
+.thread > :last-child { scroll-margin-bottom: 1.25rem; }
+.thread > :first-child .day { margin-top: 0; }
+.day::before,
+.day::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.system { max-width: 30rem; margin: 0.875rem auto; color: var(--muted-foreground); font-size: var(--d-small); line-height: 1.4; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.inline { max-width: 27rem; margin: 1rem auto; }
+
+.message { display: flex; flex-direction: column; align-items: flex-start; margin-top: 0.5rem; }
+.message[data-mine] { align-items: flex-end; }
+.bubble { max-width: min(80%, 34rem); padding: 0.5rem 0.875rem 0.5625rem; background: var(--accent); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+:global(.dark) .bubble { background: #2c2c2c; }
+.message[data-mine] .bubble { background: var(--teal); color: var(--white); }
+.bubble time { float: right; margin: 0.25rem 0 0 0.875rem; color: var(--muted-foreground); font-size: var(--d-fine); line-height: 1.4; }
+.message[data-mine] .bubble time { color: rgb(255 255 255 / 0.85); }
+.by { max-width: 100%; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem 0.5rem; margin-bottom: 0.1875rem; color: var(--muted-foreground); font-size: var(--d-fine); }
+.by svg { width: 0.875rem; height: 0.875rem; }
+.by span { display: inline-flex; align-items: center; gap: 0.1875rem; }
+.tagged { color: var(--ink); font-weight: 600; }
+.media { max-width: min(80%, 22rem); }
+.media img { max-height: 16rem; cursor: pointer; }
+.media audio { max-width: 100%; }
+.media + time { margin-top: 0.25rem; color: var(--muted-foreground); font-size: var(--d-fine); }
+
+/* ---- Writing ---- */
+.composer { flex: none; display: flex; align-items: stretch; border-top: 2px solid var(--rule); transition: border-color 160ms ease; }
+.composer:focus-within { border-top-color: var(--ink); }
+.composer.composer [data-slot="input"] { flex: 1; min-width: 0; height: 3.5rem; padding-inline: 1.25rem; border: 0; box-shadow: none; }
+.composer.composer .tool + [data-slot="input"] { padding-left: 0.5rem; }
+.tool,
+.send { flex: none; display: grid; place-items: center; width: 3.5rem; min-height: 3.5rem; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
+.tool { width: 3rem; color: var(--ink); }
+.tool[data-recording] { background: #dc2626; color: var(--white); }
+.send { background: var(--teal); color: var(--white); }
+:global(.dark) .send { background: var(--ink); color: var(--ink-text); }
+:is(.tool, .send) svg { width: 1.25rem; height: 1.25rem; }
+:is(.tool, .send):disabled { opacity: 0.5; cursor: default; }
+.tool:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+.send:focus-visible { outline: 3px solid var(--ink-text); outline-offset: -6px; }
+.recording { flex: 1; display: flex; align-items: center; gap: 0.625rem; padding-inline: 0.75rem; color: #dc2626; font-variant-numeric: tabular-nums; }
+:global(.dark) .recording { color: #fb7185; }
+.recording::before { content: ""; width: 0.625rem; height: 0.625rem; background: currentColor; animation: blink 1s ease-in-out infinite; }
+.closed { flex: none; padding: 1.125rem 1.25rem; border-top: 2px solid var(--rule); color: var(--muted-foreground); text-align: center; text-wrap: balance; }
+.proof { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.375rem 1.25rem; border-top: 2px solid var(--rule); font-size: var(--d-small); }
+.proof button { min-height: 2rem; padding-inline: 0.5rem; color: var(--ink); font-weight: 600; cursor: pointer; }
+.proof button[aria-pressed="true"] { background: var(--ink); color: var(--ink-text); }
+.proof button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.proof + .composer { border-top-width: 1px; }
+
+/* The offer being answered, joined to the top of the message box. */
+.dock { flex: none; overflow: hidden; border-top: 2px solid var(--ink); background: var(--accent); }
+:global(.dark) .dock { background: #2c2c2c; }
+.dock + .composer { border-top: 1px solid var(--rule); }
+.dock > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; padding: 0.625rem 1.25rem 0.125rem; animation: from-below 240ms cubic-bezier(0.22, 1, 0.36, 1); }
+.dock > [data-from="above"] { animation-name: from-above; }
+.dockText > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dockText h3 { font-size: var(--d-name); font-weight: 600; line-height: 1.3; }
+.dockText p { color: var(--muted-foreground); font-size: var(--d-small); line-height: 1.4; }
+.dock .buttons { grid-column: 1 / -1; }
+.dock .buttons button { margin-block: 0; }
+
+/* ---- Booking and payments ---- */
+.details { display: flex; flex-direction: column; min-height: 0; border-left: 2px solid var(--rule); }
+.sections { flex: 1; min-height: 0; overflow: hidden auto; }
+.section { padding: 0 1.25rem 1.25rem; border-bottom: 2px solid var(--rule); }
+.section[data-closed] { padding-bottom: 0; }
+/* Only for when there are no sections above it. */
+.section ~ .none { display: none; }
+.sectionHead { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.25rem; text-align: left; }
+button.sectionHead { cursor: pointer; }
+.sectionHead h3 { color: var(--ink); font-size: var(--d-subtitle); font-weight: 600; font-stretch: 75%; line-height: 1.2; }
+.sectionHead > svg { width: 1.25rem; height: 1.25rem; margin-left: auto; color: var(--ink); }
+.sectionHead:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+
+/* Cards group what belongs together; their buttons are just words. */
+.stack,
+.cards,
+.cards > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; min-width: 0; }
+.card,
+.cards article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; padding: 1rem; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); box-shadow: none; }
+.cards :is(article, article > *) { margin: 0; }
+.card h4,
+.cards h3 { min-width: 0; font-size: var(--d-name); font-weight: 600; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.card p,
+.cards article > p { color: var(--foreground); font-size: var(--d-small); line-height: 1.45; overflow-wrap: anywhere; }
+.card .price,
+.dock .price,
+.cards article > header > :last-child > p:first-child { flex: none; color: var(--ink); font-size: var(--d-subtitle); font-weight: 600; font-stretch: 75%; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.facts { display: grid; gap: 0.25rem; color: var(--muted-foreground); font-size: var(--d-small); }
+.facts li { display: flex; align-items: center; gap: 0.375rem; min-width: 0; overflow-wrap: anywhere; }
+.facts svg { width: 1rem; height: 1rem; color: var(--ink); }
+.card .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cards [data-stages] { border: 0; border-block: 1px solid var(--rule); border-radius: 0; }
+/* Status and amount drop under a long stage name instead of widening the card. */
+.cards [data-stages] > li { flex-wrap: wrap; gap: 0.25rem 0.5rem; padding-inline: 0; border-color: var(--rule); }
+.cards [data-stages] li > div:first-child { flex: 1 1 8rem; }
+.cards [data-stages] li > div:first-child > span { background: none; border-radius: 0; }
+.cards [data-stages] li > div:first-child > span:last-child { overflow-wrap: anywhere; }
+.cards [data-stages] li > div:last-child { margin-left: auto; }
+.buttons,
+.cards article > footer { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 1.25rem; }
+.buttons > div { display: contents; }
+.link,
+:is(.card, .cards, .dock) button {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.375rem;
+  width: auto;
+  height: auto;
+  min-height: 2.5rem;
+  margin-block: -0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: var(--d-body);
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+:is(.card, .cards, .dock) button[data-variant="outline"] { color: var(--muted-foreground); }
+/* Just the name, but the waiting circle still has to show. */
+:is(.card, .cards, .dock) button svg:not(:global(.animate-spin)) { display: none; }
+.link:focus-visible,
+:is(.card, .cards, .dock) button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.quiet .link { justify-self: center; }
+.history { color: var(--muted-foreground); font-size: var(--d-small); }
+.history.history > * { color: inherit; font-size: inherit; font-weight: 400; }
+.history.history h4 { color: var(--foreground); font-weight: 500; }
+
+/* A talent's open applications with this client */
+.pending { flex: none; border-bottom: 2px solid var(--rule); }
+.pending .sectionHead { min-height: 2.75rem; padding-inline: 1.25rem; font-weight: 500; }
+.pending .stack { max-height: 18rem; overflow-y: auto; padding: 0.25rem 1.25rem 1.25rem; }
+
+/* ---- The same details as a panel, where there's no third column ---- */
+.sheet.sheet { --rule: rgb(16 78 67 / 0.22); border: 0; border-radius: 0; background: var(--paper); color: var(--foreground); font-size: var(--d-body); line-height: 1.45; }
+.sheet svg { flex: none; }
+/* The handle */
+.sheet > div:first-child { position: absolute; z-index: 1; left: 50%; margin-top: 0.5rem; translate: -50% 0; border-radius: 0; background: rgb(255 255 255 / 0.6); }
+.sheet [data-slot="sheet-close"] { top: 0.625rem; right: 0.625rem; width: 2.75rem; height: 2.75rem; border-radius: 0; color: var(--white); cursor: pointer; }
+.sheet [data-slot="sheet-close"] svg { width: 1.375rem; height: 1.375rem; }
+
+/* ---- Popups ---- */
+.popup [data-slot="button"][data-size="sm"] { height: 2.5rem; padding: 0; border: 0; background: none; color: var(--ink); font-weight: 600; box-shadow: none; }
+.popup button:not([data-slot]) { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; color: #dc2626; }
+.popup :global(.rounded-lg):not([data-slot]) { border: 2px solid var(--ink); border-radius: 0; }
+.popup [data-slot="checkbox"] { flex: none; width: 1.375rem; height: 1.375rem; border: 2px solid var(--ink); border-radius: 0; }
+.rules { display: grid; gap: 0.625rem; padding-left: 1.125rem; list-style: square; }
+.rules li::marker { color: var(--here); }
+.agree { display: flex; align-items: flex-start; gap: 0.75rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not([aria-current]):hover { background: var(--accent); }
+  .back:hover { background: var(--highlight); color: var(--black); }
+  .headButton:not(:disabled):hover { background: var(--highlight); color: var(--black); }
+  .headButton[data-tone="action"]:not(:disabled):hover { background: transparent; color: var(--white); }
+  .tool:not(:disabled, [data-recording]):hover { background: var(--accent); }
+  .send:not(:disabled):hover { background: var(--paper); color: var(--ink); }
+  .proof button:not([aria-pressed="true"]):hover { background: var(--accent); }
+  button.sectionHead:hover { background: var(--accent); }
+  .section > button.sectionHead { width: calc(100% + 2.5rem); margin-inline: -1.25rem; padding-inline: 1.25rem; }
+  .card h4 a:hover,
+  .link:hover,
+  :is(.card, .cards, .dock) button:not(:disabled):hover { background: none; color: var(--ink); text-decoration: underline 2px; text-underline-offset: 0.25em; }
+  .sheet [data-slot="sheet-close"]:hover { background: var(--highlight); color: var(--black); }
+  .popup [data-slot="button"][data-size="sm"]:hover { background: none; color: var(--ink); text-decoration: underline 2px; text-underline-offset: 0.25em; }
+  .popup button:not([data-slot]):hover { background: var(--accent); color: #dc2626; }
+}
+
+@keyframes beat { 50% { scale: 1.06; } }
+@keyframes from-below { from { translate: 0 100%; } }
+@keyframes from-above { from { translate: 0 -100%; } }
+@keyframes blink { 50% { opacity: 0.25; } }
+
+/* The third column, or the header button that opens the same thing */
+@media (min-width: 80rem) {
+  .opener,
+  .sheet.sheet { display: none; }
+}
+@media (max-width: 79.99rem) {
+  .chat { grid-template-columns: minmax(0, 1fr); }
+  .details { display: none; }
+}
+/* One at a time: the list, or the conversation. */
+@media (max-width: 47.99rem) {
+  .messages.messages { grid-template-columns: minmax(0, 1fr); }
+  /* Never wider than the screen, whatever a message holds: the send button
+     has to stay in reach. */
+  .messages.messages,
+  .messages :is(.list, .pane, .chat, .room, .composer) { width: 100%; max-width: 100vw; }
+  .messages:not([data-open]) .pane,
+  .messages[data-open] .list { display: none; }
+  .list { border-right: 0; }
+  .back { display: grid; }
+  .head .back + .face { margin-left: -0.5rem; }
+}
+
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .chatHead { padding-right: 1rem; }
+  .headButton { padding-inline: 0.625rem; font-size: var(--m-small); }
+  .row { padding-block: 0.875rem; }
+  .thread { padding: 1rem; }
+  .dock > div { padding-inline: 1rem; }
+  .bubble { max-width: 84%; }
+  .composer.composer [data-slot="input"] { padding-inline: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blank > span,
+  .recording::before,
+  .dock > div { animation: none; }
+}

@@ -5,13 +5,13 @@ import { apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import StagesEditor, { defaultStages, stagesForApi, stagesProblem } from "@/components/milestones/StagesEditor";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 // Split an agreed, unpaid payment into stages, or put it back as one. Only
 // before paying: PayPetal fixes the stages when the checkout opens.
-export default function SplitStagesDialog({ milestone, trigger, onSaved }) {
+export default function SplitStagesDialog({ milestone, trigger, onSaved, dialogClassName }) {
   const [open, setOpen] = useState(false);
   const [stages, setStages] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -44,11 +44,12 @@ export default function SplitStagesDialog({ milestone, trigger, onSaved }) {
   return (
     <Dialog open={open} onOpenChange={openWith}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className={cn("sm:max-w-lg", dialogClassName)}>
         <DialogHeader>
           <DialogTitle>Pay in stages</DialogTitle>
           <DialogDescription>
-            You pay the full {formatMoney(milestone.amount)} into escrow once, then release it a stage at a time as each part of
+            You pay the full {formatMoney(milestone.amount)}{" "}
+            into escrow once, then release it a stage at a time as each part of
             the work is done. Stages are released in order. Once one has been released, the rest can&apos;t be refunded,
             only released.
           </DialogDescription>

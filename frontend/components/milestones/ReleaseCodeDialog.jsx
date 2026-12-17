@@ -18,7 +18,7 @@ import { toast } from "sonner";
 
 // Escrowed money only moves on the client's say-so once they enter the 6-digit
 // code GigPurse emails them. Two steps: ask for the email, then enter the code.
-export default function ReleaseCodeDialog({ trigger, title, description, confirmLabel, successMessage, onSendCode, onConfirm }) {
+export default function ReleaseCodeDialog({ trigger, title, description, confirmLabel, successMessage, onSendCode, onConfirm, dialogClassName }) {
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
@@ -67,7 +67,7 @@ export default function ReleaseCodeDialog({ trigger, title, description, confirm
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={dialogClassName}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

@@ -7,7 +7,9 @@ import { apiGet } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApplicationActions, canChangeApplication } from "@/components/jobs/MyApplicationCard";
 import { formatMoney, plural } from "@/lib/utils";
-import { ChevronDown, ChevronUp, FileText } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { popupClassName } from "@/components/chat/popup";
+import styles from "./chat.module.css";
 
 // In a talent's chat with a client: the applications they have with that
 // client that are still waiting on a decision, so they can change or take
@@ -25,39 +27,26 @@ export default function PendingApplicationsBar({ otherUserId }) {
   if (!isTalent || !pending.length) return null;
 
   return (
-    <div className="border-b border-border bg-primary/5">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between gap-2 px-4 py-2 text-sm text-foreground"
-      >
-        <span className="flex items-center gap-2 min-w-0">
-          <FileText className="w-4 h-4 text-primary shrink-0" />
-          <span className="truncate">
-            {plural(pending.length, "pending application")} with this client
-          </span>
-        </span>
-        <span className="flex items-center gap-1 text-xs font-medium text-primary shrink-0">
-          {open ? "Hide" : "View"}
-          {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        </span>
+    <div className={styles.pending}>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={styles.sectionHead}>
+        <span>{plural(pending.length, "pending application")} with this client</span>
+        {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
       </button>
       {open && (
-        <div className="px-4 pb-3 space-y-3 max-h-72 overflow-y-auto">
+        <div className={styles.stack}>
           {pending.map((a) => (
-            <div key={a.id} className="rounded-xl border border-border bg-card p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <Link href={`/jobs/${a.job_id}`} className="font-medium text-foreground hover:underline line-clamp-1">
-                  {a.job?.title || "Gig"}
-                </Link>
-                <span className="text-sm text-muted-foreground shrink-0">
-                  Bid <span className="font-semibold text-foreground tabular-nums">{formatMoney(a.price_bid)}</span>
-                </span>
+            <article key={a.id} className={styles.card}>
+              <div className={styles.cardTop}>
+                <h4>
+                  <Link href={`/jobs/${a.job_id}`}>{a.job?.title || "Gig"}</Link>
+                </h4>
+                <p className={styles.price}>{formatMoney(a.price_bid)} bid</p>
               </div>
-              <p className="text-sm text-muted-foreground line-clamp-2">{a.proposal}</p>
-              <ApplicationActions application={a} />
-            </div>
+              <p className={styles.clamp}>{a.proposal}</p>
+              <div className={styles.buttons}>
+                <ApplicationActions application={a} dialogClassName={popupClassName} />
+              </div>
+            </article>
           ))}
         </div>
       )}

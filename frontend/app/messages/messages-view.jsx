@@ -9,6 +9,9 @@ import { useRealtime } from "@/lib/RealtimeProvider";
 import ChatList from "@/components/chat/ChatList";
 import ChatWindow from "@/components/chat/ChatWindow";
 import DisputeChatRoom from "@/components/disputes/DisputeChatRoom";
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import styles from "@/components/chat/chat.module.css";
 
 export default function MessagesView() {
   const searchParams = useSearchParams();
@@ -90,11 +93,9 @@ export default function MessagesView() {
   const hasSelection = !!selectedId || !!selectedDisputeId;
 
   return (
-    <div className="h-[calc(100vh-4rem)] flex bg-background">
-      <div className={`${hasSelection ? "hidden" : "flex"} sm:flex`}>
-        <ChatList selectedId={selectedId} selectedDisputeId={selectedDisputeId} onSelect={handleSelect} onSelectDispute={handleSelectDispute} />
-      </div>
-      <div className={`${hasSelection ? "flex" : "hidden"} sm:flex flex-1`}>
+    <div className={`${account.page} ${styles.messages} ${posterFont.className}`} data-open={hasSelection ? "" : undefined}>
+      <ChatList selectedId={selectedId} selectedDisputeId={selectedDisputeId} onSelect={handleSelect} onSelectDispute={handleSelectDispute} />
+      <div className={styles.pane}>
         {selectedDisputeId ? (
           <DisputeChatRoom key={selectedDisputeId} disputeId={selectedDisputeId} onBack={() => setManualSelection(null)} />
         ) : (

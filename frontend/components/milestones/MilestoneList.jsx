@@ -6,6 +6,8 @@ import { usePricing } from "@/hooks/use-pricing";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/ui/status-badge";
 import MoneyTimeline, { milestoneTimeline } from "@/components/payments/MoneyTimeline";
+import StepTrack from "@/components/payments/StepTrack";
+import lists from "@/app/profile/tabs.module.css";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -17,13 +19,13 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { Lock, CheckCircle2, Check, X, RefreshCw, Loader2, Undo2, Ban, BellRing, ShieldAlert, Layers } from "lucide-react";
+import { Lock, CheckCircle2, Loader2, Undo2, Ban, BellRing, ShieldAlert, Layers } from "lucide-react";
 import { toast } from "sonner";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { openPaymentPopup } from "@/lib/payment-popup";
 import { hireErrorMessage } from "@/lib/hire-payment";
 import ReleaseCodeDialog from "@/components/milestones/ReleaseCodeDialog";
-import MilestoneCounterModal from "@/components/milestones/MilestoneCounterModal";
+import OfferButtons from "@/components/milestones/OfferButtons";
 import SplitStagesDialog from "@/components/milestones/SplitStagesDialog";
 
 // What each status is called on the card.
@@ -50,17 +52,17 @@ const STAGE_TONE = {
 };
 
 // The stages of a payment, in the order they're released.
-function StageList({ milestone }) {
+function StageList({ milestone, poster }) {
   return (
-    <ol className="rounded-xl border border-border divide-y divide-border">
+    <ol data-stages="" className="rounded-xl border border-border divide-y divide-border">
       {milestone.stages.map((s, i) => (
         <li key={i} className="flex items-center justify-between gap-3 px-3 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-5 h-5 rounded-full bg-muted text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums">{i + 1}</span>
             <span className="text-sm text-foreground break-words min-w-0">{s.title}</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {s.status && <span className={`text-[11px] font-medium rounded-full px-2 py-0.5 ${STAGE_TONE[s.status] || STAGE_TONE.held}`}>{STAGE_LABEL[s.status] || s.status}</span>}
+          <div className={cn("flex items-center gap-2 shrink-0", poster && lists.tags)}>
+            {s.status && <span className={cn("text-[11px] font-medium rounded-full px-2 py-0.5", STAGE_TONE[s.status] || STAGE_TONE.held, poster && "rounded-none")}>{STAGE_LABEL[s.status] || s.status}</span>}
             <span className="text-sm font-semibold text-foreground tabular-nums">{formatMoney(s.amount)}</span>
           </div>
         </li>
@@ -131,6 +133,8 @@ function moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, cli
   }
 }
 
+// `poster` gives the cards the redesigned pages' look (the page styles the
+// rest), and `dialogClassName` does the same for the popups they open.
 export default function MilestoneList({
   milestones,
   role,
@@ -144,6 +148,8 @@ export default function MilestoneList({
   onCancel,
   onRequestRelease,
   onRefresh,
+  poster = false,
+  dialogClassName,
 }) {
   // Tracks "<milestoneId>:<action>" for whichever single button is mid-request,
   // so only that button shows a spinner — its siblings on the same card are
@@ -219,13 +225,13 @@ export default function MilestoneList({
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-semibold text-foreground truncate">{m.title}</h3>
                   {isHire && (
-                    <span className="text-[11px] font-medium rounded-full bg-primary/10 text-primary px-2 py-0.5">
+                    <span className={cn("text-[11px] font-medium rounded-full bg-primary/10 text-primary px-2 py-0.5", poster && "rounded-none")}>
                       {m.status === "accepted" ? "Confirms the hire" : "Hire payment"}
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-2 flex-wrap mt-1">
-                  <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} className="normal-case" />
+                <div className={cn("flex items-center gap-2 flex-wrap mt-1", poster && lists.tags)}>
+                  <StatusBadge status={m.status} label={STATUS_LABEL[m.status]} className={cn("normal-case", poster && "rounded-none")} />
                   {m.due_date && <span className="text-xs text-muted-foreground">Due {new Date(m.due_date).toLocaleDateString()}</span>}
                 </div>
               </div>
@@ -235,9 +241,9 @@ export default function MilestoneList({
               </div>
             </header>
 
-            <MoneyTimeline {...timeline} />
+            {poster ? <StepTrack steps={timeline.steps} done={timeline.done} mode={timeline.mode} /> : <MoneyTimeline {...timeline} />}
 
-            {m.stages?.length > 0 && <StageList milestone={m} />}
+            {m.stages?.length > 0 && <StageList milestone={m} poster={poster} />}
 
             <p className="text-sm text-muted-foreground leading-relaxed">
               {moneyNote(m, { role, isProposer, isHire, isSettlement, talentShare, clientRate })}
@@ -245,32 +251,7 @@ export default function MilestoneList({
 
             <footer className="flex items-center justify-end gap-2 flex-wrap empty:hidden">
               {m.status === "proposed" && !isProposer && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={cardPending}
-                    onClick={() => run(onReject, m, "reject", "Milestone rejected.")}
-                    className="gap-1.5"
-                  >
-                    {isPending("reject") ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
-                    Reject
-                  </Button>
-                  <MilestoneCounterModal
-                    current={m}
-                    onCounter={(terms) => onCounter(m, terms)}
-                    trigger={
-                      <Button size="sm" variant="outline" disabled={cardPending} className="gap-1.5">
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        Counter-offer
-                      </Button>
-                    }
-                  />
-                  <Button size="sm" disabled={cardPending} onClick={() => run(onAccept, m, "accept", "Milestone accepted.")} className="gap-1.5">
-                    {isPending("accept") ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
-                    Accept
-                  </Button>
-                </>
+                <OfferButtons milestone={m} onAccept={onAccept} onReject={onReject} onCounter={onCounter} dialogClassName={dialogClassName} />
               )}
               {m.status === "proposed" && isProposer && (
                 <Button
@@ -287,6 +268,7 @@ export default function MilestoneList({
               )}
               {role === "client" && m.status === "accepted" && m.can_split && (
                 <SplitStagesDialog
+                  dialogClassName={dialogClassName}
                   milestone={m}
                   onSaved={() => onRefresh?.(m)}
                   trigger={
@@ -316,6 +298,7 @@ export default function MilestoneList({
                 }
                 return (
                   <ReleaseCodeDialog
+                    dialogClassName={dialogClassName}
                     title={`Release stage ${next.index + 1} of ${m.stages.length}?`}
                     description={`${formatMoney(next.stage.paid)} for '${next.stage.title}' goes straight to the talent's bank account. GigPurse emails you a code to confirm it. This can't be undone, and once a stage is released the rest of this payment can't be refunded.`}
                     confirmLabel="Release stage"
@@ -336,6 +319,7 @@ export default function MilestoneList({
               })()}
               {role === "client" && m.status === "funded" && !(m.stages?.length > 0) && (
                 <ReleaseCodeDialog
+                  dialogClassName={dialogClassName}
                   title="Release this payment?"
                   description={`${formatMoney(talentShare)} goes straight to the talent's bank account for '${m.title}'. GigPurse emails you a code to confirm it. This can't be undone.`}
                   confirmLabel="Release payment"
@@ -375,7 +359,7 @@ export default function MilestoneList({
                       Cancel
                     </Button>
                   </AlertDialogTrigger>
-                  <AlertDialogContent>
+                  <AlertDialogContent className={dialogClassName}>
                     <AlertDialogHeader>
                       <AlertDialogTitle>Cancel this milestone?</AlertDialogTitle>
                       <AlertDialogDescription>

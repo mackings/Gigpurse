@@ -1,101 +1,85 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { apiGet } from "@/lib/api";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useRealtime } from "@/lib/RealtimeProvider";
-import { useUserInfo } from "@/hooks/use-user-info";
+import { userInfoQuery, useUserInfo } from "@/hooks/use-user-info";
 import { useUserStatus } from "@/hooks/use-user-status";
 import PresenceDot from "@/components/ui/presence-dot";
-import StatusBadge from "@/components/ui/status-badge";
+import { LogoLoader } from "@/components/ui/logo-loader";
 import { formatMessageTime } from "@/lib/format-time";
+import { initials } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { MessageCircle, Search, ShieldAlert } from "lucide-react";
+import { Search, ShieldAlert } from "lucide-react";
+import styles from "./chat.module.css";
 
 function partnerIdFor(msg, myId) {
   return msg.sender_id === myId ? msg.recv_id : msg.sender_id;
 }
 
-function ConversationRow({ partnerId, lastMessage, selected, unread, onSelect }) {
+function otherParty(dispute, myId) {
+  return dispute.client_id === myId ? dispute.musician_id : dispute.client_id;
+}
+
+// One conversation: who, when, the last thing said, and how many are unread.
+function Row({ face, label, time, preview, selected, unread, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className={styles.row} aria-current={selected ? "true" : undefined} data-unread={unread > 0 ? "" : undefined}>
+      {face}
+      <span className="min-w-0">
+        <span className={styles.line}>
+          <strong>{label}</strong>
+          <time>{formatMessageTime(time)}</time>
+        </span>
+        <span className={styles.line}>
+          <span className={styles.preview}>{preview}</span>
+          {unread > 0 && <span className={styles.count}>{unread > 9 ? "9+" : unread}</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function ConversationRow({ partnerId, lastMessage, onSelect, ...row }) {
   const partner = useUserInfo(partnerId);
   const status = useUserStatus(partnerId);
   const label = partner?.name || `User ${partnerId.slice(-6)}`;
 
   return (
-    <button
+    <Row
+      {...row}
+      label={label}
+      time={lastMessage.timestamp}
+      preview={lastMessage.content}
       onClick={() => onSelect(partnerId)}
-      className={`w-full text-left px-4 py-3 flex items-center gap-3 border-b border-border/60 hover:bg-accent transition-colors ${
-        selected ? "bg-accent" : ""
-      }`}
-    >
-      <div className="relative shrink-0">
-        <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-sm font-semibold">
-          {label.charAt(0).toUpperCase()}
-        </div>
-        <PresenceDot status={status} className="absolute -bottom-0.5 -right-0.5 bg-background rounded-full p-0.5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-sm truncate ${unread > 0 ? "font-semibold text-foreground" : "font-medium text-foreground"}`}>
-            {label}
-          </span>
-          <span className={`text-xs shrink-0 ${unread > 0 ? "text-primary font-medium" : "text-muted-foreground"}`}>
-            {formatMessageTime(lastMessage.timestamp)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2 mt-0.5">
-          <p className={`text-sm truncate ${unread > 0 ? "text-foreground" : "text-muted-foreground"}`}>{lastMessage.content}</p>
-          {unread > 0 && (
-            <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold flex items-center justify-center">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </div>
-      </div>
-    </button>
+      face={
+        <span className={styles.face}>
+          {initials(label)}
+          <PresenceDot status={status} className={styles.presence} />
+        </span>
+      }
+    />
   );
 }
 
-function DisputeRow({ dispute, myId, selected, unread, onSelect }) {
-  const otherId = dispute.client_id === myId ? dispute.musician_id : dispute.client_id;
-  const other = useUserInfo(otherId);
-  const label = other?.name || "Dispute";
+function DisputeRow({ dispute, myId, onSelect, ...row }) {
+  const other = useUserInfo(otherParty(dispute, myId));
 
   return (
-    <button
+    <Row
+      {...row}
+      label={other?.name || "Dispute"}
+      time={dispute.updated_at}
+      preview={`Dispute · ${dispute.moderator_id ? "Moderator joined" : "Waiting for a moderator"}`}
       onClick={() => onSelect(dispute.id)}
-      className={`w-full text-left px-4 py-3 flex items-center gap-3 border-b border-border/60 hover:bg-accent transition-colors ${
-        selected ? "bg-accent" : ""
-      }`}
-    >
-      <div className="w-12 h-12 rounded-full bg-rose-500/10 flex items-center justify-center shrink-0">
-        <ShieldAlert className="w-5 h-5 text-rose-500" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-sm truncate ${unread > 0 ? "font-semibold text-foreground" : "font-medium text-foreground"}`}>
-            {label}
-          </span>
-          <span className={`text-xs shrink-0 ${unread > 0 ? "text-primary font-medium" : "text-muted-foreground"}`}>
-            {formatMessageTime(dispute.updated_at)}
-          </span>
-        </div>
-        <div className="flex items-center justify-between gap-2 mt-0.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <StatusBadge status="disputed" label="Dispute" className="shrink-0" />
-            <p className="text-sm text-muted-foreground truncate">
-              {dispute.moderator_id ? "Moderator joined" : "Waiting for a moderator"}
-            </p>
-          </div>
-          {unread > 0 && (
-            <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold flex items-center justify-center">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </div>
-      </div>
-    </button>
+      face={
+        <span className={`${styles.face} ${styles.trouble}`}>
+          <ShieldAlert aria-hidden="true" />
+        </span>
+      }
+    />
   );
 }
 
@@ -103,7 +87,7 @@ export default function ChatList({ selectedId, selectedDisputeId, onSelect, onSe
   const { user } = useCurrentUser();
   const { unreadByPartner, unreadByDispute } = useRealtime();
   const [search, setSearch] = useState("");
-  const { data: recent, isLoading } = useQuery({
+  const { data: recent, isLoading, isError, refetch } = useQuery({
     queryKey: ["chats-recent"],
     queryFn: () => apiGet("/chats/recent"),
     enabled: !!user,
@@ -114,38 +98,36 @@ export default function ChatList({ selectedId, selectedDisputeId, onSelect, onSe
     enabled: !!user,
   });
 
-  const conversations = (recent || [])
+  const allConversations = (recent || [])
     .map((msg) => ({ partnerId: partnerIdFor(msg, user?.id), lastMessage: msg }))
-    .filter((c, idx, arr) => arr.findIndex((x) => x.partnerId === c.partnerId) === idx)
-    .filter(
-      (c) =>
-        !search ||
-        c.partnerId.toLowerCase().includes(search.toLowerCase()) ||
-        c.lastMessage.content.toLowerCase().includes(search.toLowerCase())
-    );
+    .filter((c, idx, arr) => arr.findIndex((x) => x.partnerId === c.partnerId) === idx);
 
-  const disputeThreads = (disputes || []).filter((d) => !search || d.reason?.toLowerCase().includes(search.toLowerCase()));
+  // The rows load each person's name; search reads the same copies.
+  const people = [...new Set([...allConversations.map((c) => c.partnerId), ...(disputes || []).map((d) => otherParty(d, user?.id))])].filter(Boolean);
+  const infos = useQueries({ queries: people.map(userInfoQuery) });
+  const nameOf = (id) => infos[people.indexOf(id)]?.data?.name;
 
+  const term = search.trim().toLowerCase();
+  const matches = (...texts) => !term || texts.some((t) => t?.toLowerCase().includes(term));
+  const conversations = allConversations.filter((c) => matches(nameOf(c.partnerId), c.lastMessage.content));
+  const disputeThreads = (disputes || []).filter((d) => matches(nameOf(otherParty(d, user?.id)), d.reason));
   const isEmpty = !conversations.length && !disputeThreads.length;
 
   return (
-    <div className="w-full sm:w-80 md:w-96 border-r border-border flex flex-col h-full shrink-0 bg-background">
-      <div className="p-4 border-b border-border space-y-3">
-        <h1 className="text-xl font-bold text-foreground">Chats</h1>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search conversations"
-            className="pl-9 bg-muted/50 border-transparent"
-          />
-        </div>
+    <div className={styles.list}>
+      <div className={styles.head}>
+        <h1>Messages</h1>
       </div>
-      <div className="flex-1 overflow-y-auto">
+      <div className={styles.search}>
+        <Search aria-hidden="true" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or message" aria-label="Search conversations" />
+      </div>
+      <div className={styles.rows}>
         {isLoading ? (
-          <p className="p-4 text-sm text-muted-foreground">Loading...</p>
-        ) : !isEmpty ? (
+          <div className={styles.quiet}>
+            <LogoLoader size="sm" />
+          </div>
+        ) : (
           <>
             {disputeThreads.map((d) => (
               <DisputeRow
@@ -167,12 +149,17 @@ export default function ChatList({ selectedId, selectedDisputeId, onSelect, onSe
                 onSelect={onSelect}
               />
             ))}
+            {isError && !recent ? (
+              <div className={styles.quiet} role="alert">
+                <p>Your conversations didn&apos;t load.</p>
+                <button type="button" className={styles.link} onClick={() => refetch()}>
+                  Try again
+                </button>
+              </div>
+            ) : (
+              isEmpty && <p className={styles.quiet}>{term ? "No matching conversations." : "No conversations yet."}</p>
+            )}
           </>
-        ) : (
-          <div className="p-6 text-center text-muted-foreground">
-            <MessageCircle className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-sm">{search ? "No matching conversations." : "No conversations yet."}</p>
-          </div>
         )}
       </div>
     </div>

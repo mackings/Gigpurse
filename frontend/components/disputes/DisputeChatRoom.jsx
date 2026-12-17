@@ -4,16 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useUserInfo } from "@/hooks/use-user-info";
 import { useDisputeChat } from "@/hooks/use-dispute-chat";
-import { formatMessageTime, formatDayDivider } from "@/lib/format-time";
+import { formatMessageTime } from "@/lib/format-time";
 import { formatMoney } from "@/lib/utils";
 import { apiUpload } from "@/lib/api";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import StatusBadge from "@/components/ui/status-badge";
 import ResolveDisputeModal from "@/components/disputes/ResolveDisputeModal";
-import { ArrowLeft, Image as ImageIcon, Mic, Square, Send, ShieldCheck, Loader2, AtSign, Gavel } from "lucide-react";
+import { ArrowLeft, Image as ImageIcon, Mic, Square, Send, ShieldCheck, Loader2, AtSign } from "lucide-react";
 import { toast } from "sonner";
 import { LogoLoader } from "@/components/ui/logo-loader";
+import { DayDivider, SystemNote } from "@/components/chat/thread";
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import lists from "@/app/profile/tabs.module.css";
+import styles from "@/components/chat/chat.module.css";
+
+// Staff open this room from the admin pages too, so it carries its own look.
+const roomClassName = `${account.page} ${styles.room} ${posterFont.className}`;
 
 function useVoiceRecorder(onDone) {
   const [recording, setRecording] = useState(false);
@@ -53,82 +60,53 @@ function useVoiceRecorder(onDone) {
   return { recording, seconds, start, stop };
 }
 
-function RoleTag({ role }) {
-  if (!role) return null;
-  const styles =
-    role === "Moderator"
-      ? "text-primary"
-      : role === "Complainant"
-        ? "text-amber-600 dark:text-amber-400"
-        : "text-sky-600 dark:text-sky-400";
-  return (
-    <span className={`font-medium flex items-center gap-0.5 ${styles}`}>
-      {role === "Moderator" && <ShieldCheck className="w-3 h-3" />}
-      {role}
-    </span>
-  );
-}
+const ROLE_TONE = {
+  Moderator: styles.tagged,
+  Complainant: "font-medium text-amber-700 dark:text-amber-400",
+  Respondent: "font-medium text-sky-700 dark:text-sky-400",
+};
 
-function MessageBubble({ msg, isMine, senderLabel, senderRole, isMentioned }) {
-  if (msg.is_system) {
-    return (
-      <div className="flex justify-center my-2">
-        <span className="text-[11px] text-center max-w-[85%] text-muted-foreground bg-muted px-3 py-1.5 rounded-full">
-          {msg.content}
-        </span>
-      </div>
-    );
-  }
-
-  // A screenshot/voice-note message never carries text alongside it (the
-  // composer sends media and text as separate messages) — those stand on
-  // their own instead of sitting inside a chat-bubble card, which just
-  // added a redundant colored frame around an image/audio player that
-  // already reads fine on its own.
-  const isMediaOnly = !!msg.attachment_type;
+function Message({ msg, isMine, senderLabel, senderRole, isMentioned }) {
+  if (msg.is_system) return <SystemNote>{msg.content}</SystemNote>;
 
   return (
-    <div className={`flex ${isMine ? "justify-end" : "justify-start"} mb-1.5`}>
-      <div className="max-w-[78%] sm:max-w-[65%]">
-        {!isMine && (
-          <p className="text-[11px] text-muted-foreground mb-0.5 px-1 flex items-center gap-1">
-            {senderLabel}
-            <RoleTag role={senderRole} />
-          </p>
-        )}
-        {isMentioned && (
-          <p className={`text-[11px] mb-1 px-1 flex items-center gap-1 ${isMine ? "justify-end" : ""} text-primary`}>
-            <AtSign className="w-3 h-3" />
-            tagged for proof
-          </p>
-        )}
-        {isMediaOnly ? (
-          <div className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}>
+    <div className={styles.message} data-mine={isMine ? "" : undefined}>
+      {(!isMine || isMentioned) && (
+        <p className={styles.by}>
+          {!isMine && senderLabel}
+          {!isMine && senderRole && (
+            <span className={ROLE_TONE[senderRole]}>
+              {senderRole === "Moderator" && <ShieldCheck aria-hidden="true" />}
+              {senderRole}
+            </span>
+          )}
+          {isMentioned && (
+            <span className={styles.tagged}>
+              <AtSign aria-hidden="true" />
+              tagged for proof
+            </span>
+          )}
+        </p>
+      )}
+      {/* A screenshot or voice note never carries text with it (they're sent
+          as separate messages), so it stands on its own without a bubble. */}
+      {msg.attachment_type ? (
+        <>
+          <div className={styles.media}>
             {msg.attachment_type === "image" && (
               /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={msg.attachment_url}
-                alt="Shared screenshot"
-                className="rounded-xl max-w-full max-h-64 cursor-pointer"
-                onClick={() => window.open(msg.attachment_url, "_blank")}
-              />
+              <img src={msg.attachment_url} alt="Shared screenshot" onClick={() => window.open(msg.attachment_url, "_blank")} />
             )}
-            {msg.attachment_type === "audio" && <audio controls src={msg.attachment_url} className="max-w-full" />}
-            <div className="text-[10px] mt-1 text-muted-foreground px-0.5">{formatMessageTime(msg.timestamp)}</div>
+            {msg.attachment_type === "audio" && <audio controls src={msg.attachment_url} />}
           </div>
-        ) : (
-          <div
-            className={`rounded-2xl px-3.5 py-2 text-sm ${
-              isMine ? "bg-primary text-primary-foreground font-medium" : "bg-muted text-foreground"
-            }`}
-          >
-            <span className="break-words">{msg.content}</span>
-            <div className={`text-[10px] mt-1 ${isMine ? "text-primary-foreground/70" : "text-muted-foreground"}`}>
-              {formatMessageTime(msg.timestamp)}
-            </div>
-          </div>
-        )}
-      </div>
+          <time>{formatMessageTime(msg.timestamp)}</time>
+        </>
+      ) : (
+        <div className={styles.bubble}>
+          {msg.content}
+          <time>{formatMessageTime(msg.timestamp)}</time>
+        </div>
+      )}
     </div>
   );
 }
@@ -167,7 +145,7 @@ export default function DisputeChatRoom({ disputeId, onBack }) {
   });
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages?.length]);
 
   function nameFor(userId) {
@@ -227,64 +205,56 @@ export default function DisputeChatRoom({ disputeId, onBack }) {
 
   if (isLoadingDispute || !dispute) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-muted/20">
-        <LogoLoader size="sm" />
+      <div className={roomClassName}>
+        <div className="m-auto">
+          <LogoLoader size="sm" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-background min-w-0">
-      <div className="p-3 sm:p-4 border-b border-border flex items-center gap-3 justify-between bg-background">
-        <div className="flex items-center gap-3 min-w-0">
-          {onBack && (
-            <Button variant="ghost" size="icon" className="sm:hidden shrink-0 -ml-1" onClick={onBack}>
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-          )}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="font-semibold text-foreground truncate">Dispute</h2>
-              <StatusBadge status={dispute.status} />
-            </div>
-            <p className="text-xs text-muted-foreground truncate">
-              {clientInfo?.name || "Client"} ({roleFor(dispute.client_id)}) &amp; {musicianInfo?.name || "Talent"} (
-              {roleFor(dispute.musician_id)})
-              {dispute.moderator_id && ` · moderated by ${moderatorInfo?.name || "a moderator"}`}
-            </p>
-          </div>
+    <div className={roomClassName}>
+      <div className={`${styles.head} ${styles.chatHead}`}>
+        {onBack && (
+          <button type="button" className={styles.back} onClick={onBack} aria-label="Back to conversations">
+            <ArrowLeft aria-hidden="true" />
+          </button>
+        )}
+        <div className={styles.who}>
+          <h2>Dispute</h2>
+          <p>
+            {clientInfo?.name || "Client"} ({roleFor(dispute.client_id)}) &amp; {musicianInfo?.name || "Talent"} (
+            {roleFor(dispute.musician_id)})
+            {dispute.moderator_id && ` · moderated by ${moderatorInfo?.name || "a moderator"}`}
+          </p>
         </div>
+        <span className={`${lists.tags} ${styles.onBand}`}>
+          <StatusBadge status={dispute.status} className="rounded-none" />
+        </span>
         {isModerator && dispute.status === "open" && (
-          <div className="flex items-center gap-2 shrink-0">
+          <>
             {!dispute.moderator_id && (
-              <Button size="sm" onClick={handleJoin} disabled={isJoining} className="gap-1.5">
-                {isJoining ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+              <button type="button" className={styles.headButton} data-tone="action" onClick={handleJoin} disabled={isJoining}>
+                {isJoining && <Loader2 className="animate-spin" />}
                 Join as moderator
-              </Button>
+              </button>
             )}
-            <Button size="sm" variant="outline" onClick={() => setResolveOpen(true)} className="gap-1.5">
-              <Gavel className="w-3.5 h-3.5" />
+            <button type="button" className={styles.headButton} onClick={() => setResolveOpen(true)}>
               Resolve
-            </Button>
-          </div>
+            </button>
+          </>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-1 bg-muted/10">
+      <div className={styles.thread}>
         {messages.map((msg, idx) => {
           const day = msg.timestamp ? new Date(msg.timestamp).toDateString() : null;
           const prevDay = idx > 0 && messages[idx - 1].timestamp ? new Date(messages[idx - 1].timestamp).toDateString() : null;
-          const showDivider = day && day !== prevDay;
           return (
             <div key={msg.id || idx}>
-              {showDivider && (
-                <div className="flex justify-center my-3">
-                  <span className="text-[11px] font-medium text-muted-foreground bg-muted px-2.5 py-1 rounded-full">
-                    {formatDayDivider(msg.timestamp)}
-                  </span>
-                </div>
-              )}
-              <MessageBubble
+              {day && day !== prevDay && <DayDivider timestamp={msg.timestamp} />}
+              <Message
                 msg={msg}
                 isMine={msg.sender_id === user?.id}
                 senderLabel={nameFor(msg.sender_id)}
@@ -298,7 +268,7 @@ export default function DisputeChatRoom({ disputeId, onBack }) {
       </div>
 
       {isResolved ? (
-        <div className="p-3 sm:p-4 border-t border-border text-sm text-center text-muted-foreground bg-muted/30">
+        <p className={styles.closed}>
           This dispute is resolved
           {dispute.winner_id
             ? ` in favor of ${nameFor(dispute.winner_id)}`
@@ -306,76 +276,65 @@ export default function DisputeChatRoom({ disputeId, onBack }) {
               ? ` — ${musicianInfo?.name || "the talent"} awarded ${formatMoney(dispute.talent_amount)}`
               : " — client refunded in full"}
           . The conversation is closed.
-        </div>
+        </p>
       ) : isBlocked ? (
-        <div className="p-3 sm:p-4 border-t border-border text-sm text-center text-muted-foreground bg-muted/30">
-          Waiting for a moderator to join before you two can chat here.
-        </div>
+        <p className={styles.closed}>Waiting for a moderator to join before you two can chat here.</p>
       ) : (
-        <form onSubmit={handleSend} className="border-t border-border bg-background">
+        <>
           {isModerator && (
-            <div className="flex items-center gap-1.5 px-3 sm:px-4 pt-2 text-xs text-muted-foreground">
-              <AtSign className="w-3.5 h-3.5" />
+            <div className={styles.proof}>
               Tag for proof:
-              <button
-                type="button"
-                onClick={() => setTagTarget((t) => (t === dispute.client_id ? "" : dispute.client_id))}
-                className={`px-2 py-0.5 rounded-full border ${tagTarget === dispute.client_id ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}
-              >
-                {clientInfo?.name || "Client"} ({roleFor(dispute.client_id)})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTagTarget((t) => (t === dispute.musician_id ? "" : dispute.musician_id))}
-                className={`px-2 py-0.5 rounded-full border ${tagTarget === dispute.musician_id ? "bg-primary text-primary-foreground border-primary" : "border-border"}`}
-              >
-                {musicianInfo?.name || "Talent"} ({roleFor(dispute.musician_id)})
-              </button>
+              {[
+                [dispute.client_id, clientInfo?.name || "Client"],
+                [dispute.musician_id, musicianInfo?.name || "Talent"],
+              ].map(([id, name]) => (
+                <button key={id} type="button" aria-pressed={tagTarget === id} onClick={() => setTagTarget((t) => (t === id ? "" : id))}>
+                  {name} ({roleFor(id)})
+                </button>
+              ))}
             </div>
           )}
-          <div className="p-3 sm:p-4 flex gap-2 items-center">
+          <form onSubmit={handleSend} className={styles.composer}>
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImagePick} />
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
-              className="shrink-0 rounded-full"
+              className={styles.tool}
               disabled={isUploading || recorder.recording}
               onClick={() => fileInputRef.current?.click()}
               title="Share a screenshot"
+              aria-label="Share a screenshot"
             >
-              <ImageIcon className="w-4 h-4" />
-            </Button>
-            <Button
+              <ImageIcon aria-hidden="true" />
+            </button>
+            <button
               type="button"
-              variant={recorder.recording ? "destructive" : "ghost"}
-              size="icon"
-              className="shrink-0 rounded-full"
+              className={styles.tool}
+              data-recording={recorder.recording ? "" : undefined}
               disabled={isUploading}
               onClick={recorder.recording ? recorder.stop : recorder.start}
               title={recorder.recording ? "Stop recording" : "Record a voice note"}
+              aria-label={recorder.recording ? "Stop recording" : "Record a voice note"}
             >
-              {recorder.recording ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            </Button>
+              {recorder.recording ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}
+            </button>
             {recorder.recording ? (
-              <div className="flex-1 flex items-center gap-2 text-sm text-destructive">
-                <span className="w-2 h-2 rounded-full bg-destructive animate-pulse" />
+              <p className={styles.recording}>
                 Recording {String(Math.floor(recorder.seconds / 60)).padStart(2, "0")}:{String(recorder.seconds % 60).padStart(2, "0")}
-              </div>
+              </p>
             ) : (
               <Input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={isUploading ? "Sending..." : "Type a message..."}
+                aria-label="Message"
                 disabled={isUploading}
-                className="rounded-full"
               />
             )}
-            <Button type="submit" size="icon" className="shrink-0 rounded-full" disabled={isUploading || recorder.recording || !draft.trim()}>
-              {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            </Button>
-          </div>
-        </form>
+            <button type="submit" className={styles.send} disabled={isUploading || recorder.recording || !draft.trim()} aria-label="Send">
+              {isUploading ? <Loader2 className="animate-spin" /> : <Send aria-hidden="true" />}
+            </button>
+          </form>
+        </>
       )}
 
       <ResolveDisputeModal
