@@ -11,7 +11,7 @@ export function useDirectHires() {
     queryKey: ["direct-hires", "all-mine"],
     queryFn: () => apiGet("/direct-hires"),
   });
-  return { requests: query.data || [], isLoading: query.isLoading };
+  return { requests: query.data || [], isLoading: query.isLoading, isError: query.isError, isFetching: query.isFetching, refetch: query.refetch };
 }
 
 export function useDirectHire(requestId) {

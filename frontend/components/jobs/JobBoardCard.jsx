@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import IconBadge from "@/components/ui/icon-badge";
 import StatusBadge from "@/components/ui/status-badge";
+import JobIcon from "@/components/jobs/JobIcon";
 import SaveJobButton from "@/components/jobs/SaveJobButton";
-import MoneyTimeline from "@/components/payments/MoneyTimeline";
 import { Button } from "@/components/ui/button";
-import { formatMoney, postedAgo, JOB_EXPERIENCE_LABELS } from "@/lib/utils";
+import { excerpt, formatMoney, plural, postedAgo, JOB_EXPERIENCE_LABELS } from "@/lib/utils";
 import { instrumentIcon } from "@/lib/instrument-icons";
-import { MapPin, Clock, Star, Users } from "lucide-react";
+import { Check, Clock, MapPin, Star, Users } from "lucide-react";
+import lists from "@/app/profile/tabs.module.css";
+import styles from "@/app/jobs/jobs.module.css";
 
 // Shared job card across every tab of the talent job board. Saved jobs aren't
 // filtered by status server-side, so a job that's since been filled shows
@@ -16,18 +17,22 @@ import { MapPin, Clock, Star, Users } from "lucide-react";
 //
 // The whole card (including "Apply now") opens the detail panel via the
 // parent's onOpen, which sets a shareable ?job= URL param; applying happens
-// from inside that panel. It's still a real <Link>, so ctrl/cmd/middle-click
-// opens the full job page in a new tab.
+// from inside that panel. The title is still a real <Link> stretched over the
+// card, so ctrl/cmd/middle-click opens the full job page in a new tab.
 //
 // The timeline is how the talent gets paid: they apply, the client pays into
 // escrow when they hire, and it's released to the talent's bank.
 const PAY_STEPS = ["You apply", "Client pays", "Paid to you"];
 
+// The full description is in the panel the card opens.
+const DESCRIPTION_LIMIT = 140;
+
 export default function JobBoardCard({ job, saved, alreadyApplied, onOpen, showSaveButton = true }) {
   const isClosed = job.status !== "open";
+  const posted = postedAgo(job.created_at);
+  const done = alreadyApplied ? 1 : 0;
 
   function handleClick(e) {
-    if (!onOpen) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
     e.preventDefault();
     onOpen(job.id);
@@ -36,94 +41,101 @@ export default function JobBoardCard({ job, saved, alreadyApplied, onOpen, showS
   const chips = [job.instrument, job.genre, JOB_EXPERIENCE_LABELS[job.experience_level]].filter(Boolean);
 
   return (
-    <Link href={`/jobs/${job.id}`} onClick={handleClick} className="group block h-full rounded-2xl focus-visible:outline-2 focus-visible:outline-primary">
-      <article
-        className={`h-full flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 transition-all duration-200 hover:shadow-lg hover:shadow-black/5 hover:border-primary/30 ${
-          isClosed ? "opacity-75" : ""
-        }`}
-      >
-        <header className="flex items-start gap-3">
-          <IconBadge icon={instrumentIcon(job.instrument)} color={isClosed ? "bg-muted-foreground" : "bg-primary"} />
-          <div className="min-w-0 flex-1">
-            <h3 className="font-semibold text-foreground leading-snug line-clamp-2 group-hover:text-primary transition-colors" title={job.title}>
+    <article className={`${lists.card} ${styles.card}`} data-closed={isClosed || undefined}>
+      <header className={styles.cardTop}>
+        <JobIcon icon={instrumentIcon(job.instrument)} />
+        <div>
+          <h2>
+            <Link href={`/jobs/${job.id}`} onClick={handleClick} className={lists.cover}>
               {job.title}
-            </h3>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-xs text-muted-foreground">
-              {job.client_review_count > 0 && (
-                <span className="flex items-center gap-1 text-foreground font-medium">
-                  <Star className="w-3 h-3 text-status-warning fill-status-warning" />
-                  {job.client_rating.toFixed(1)}
-                  <span className="font-normal text-muted-foreground">client</span>
-                </span>
-              )}
-              {postedAgo(job.created_at) && (
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  {postedAgo(job.created_at)}
-                </span>
-              )}
-              <span className="flex items-center gap-1">
-                <Users className="w-3 h-3" />
-                {job.application_count === 1 ? "1 applicant" : `${job.application_count || 0} applicants`}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-start gap-1 shrink-0">
-            <div className="text-right">
-              <p className="text-xl font-bold text-foreground tabular-nums leading-tight">{formatMoney(job.budget)}</p>
-              <p className="text-[11px] text-muted-foreground">budget</p>
-            </div>
-            {showSaveButton && <SaveJobButton jobId={job.id} saved={saved} />}
-          </div>
-        </header>
-
-        <p className="text-sm text-muted-foreground line-clamp-2">{job.description}</p>
-
-        {(chips.length > 0 || job.location) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {job.location && (
-              <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-muted text-xs text-muted-foreground">
-                <MapPin className="w-3 h-3" />
-                {job.location}
-              </span>
-            )}
-            {chips.map((c) => (
-              <span key={c} className="px-2 py-0.5 rounded-full bg-accent text-accent-foreground text-xs font-medium">
-                {c}
-              </span>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-auto space-y-4">
-          {isClosed ? (
-            <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/70">
-              <StatusBadge status="closed" label="Closed" />
-              <span className="text-sm text-muted-foreground">No longer taking applications</span>
-            </div>
-          ) : (
-            <>
-              <div className="rounded-xl bg-muted/50 px-3 pt-3 pb-2">
-                <MoneyTimeline steps={PAY_STEPS} done={alreadyApplied ? 1 : 0} />
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">
-                  {alreadyApplied ? "You've applied. You'll be told if you're picked." : "The client's payment is held in escrow before you start."}
-                </span>
-                {alreadyApplied ? (
-                  <Button disabled variant="outline" size="sm">
-                    Applied
-                  </Button>
-                ) : (
-                  <Button size="sm" onClick={handleClick}>
-                    Apply now
-                  </Button>
-                )}
-              </div>
-            </>
-          )}
+            </Link>
+          </h2>
+          <p className={styles.budget}>
+            {formatMoney(job.budget)} <small>budget</small>
+          </p>
         </div>
-      </article>
-    </Link>
+        {showSaveButton && <SaveJobButton jobId={job.id} saved={saved} className={`${styles.save} ${lists.above}`} />}
+      </header>
+
+      <div className={lists.meta}>
+        {job.client_review_count > 0 && (
+          <span className={styles.rating}>
+            <Star aria-hidden="true" />
+            <strong>{job.client_rating.toFixed(1)}</strong> client
+          </span>
+        )}
+        {job.location && (
+          <span>
+            <MapPin aria-hidden="true" />
+            {job.location}
+          </span>
+        )}
+        {posted && (
+          <span>
+            <Clock aria-hidden="true" />
+            {posted}
+          </span>
+        )}
+        <span>
+          <Users aria-hidden="true" />
+          {plural(job.application_count || 0, "applicant")}
+        </span>
+      </div>
+
+      {job.description && <p className={styles.about}>{excerpt(job.description, DESCRIPTION_LIMIT)}</p>}
+
+      {chips.length > 0 && (
+        <ul className={styles.chips}>
+          {chips.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      )}
+
+      {isClosed ? (
+        <footer className={`${lists.foot} ${lists.tags}`}>
+          <StatusBadge status="closed" label="Closed" className="rounded-none" />
+          <p>No longer taking applications</p>
+        </footer>
+      ) : (
+        <footer className={styles.cardFoot}>
+          <ol className={lists.track} aria-label="How you get paid">
+            {PAY_STEPS.map((label, i) => (
+              <li key={label} data-state={i < done ? "done" : undefined} aria-current={i === done ? "step" : undefined}>
+                {i < done && <Check role="img" aria-label="Done" />}
+                {label}
+              </li>
+            ))}
+          </ol>
+          <div className={lists.foot}>
+            <p className={styles.note}>
+              {alreadyApplied ? "You've applied. You'll be told if you're picked." : "The client's payment is held in escrow before you start."}
+            </p>
+            {alreadyApplied ? (
+              <Button disabled variant="outline">
+                Applied
+              </Button>
+            ) : (
+              <Button variant="outline" className={lists.above} onClick={() => onOpen(job.id)} aria-label={`Apply now: ${job.title}`}>
+                Apply now
+              </Button>
+            )}
+          </div>
+        </footer>
+      )}
+    </article>
+  );
+}
+
+export function JobCardSkeleton() {
+  return (
+    <div className={`${lists.card} ${styles.card} ${styles.skeleton}`} aria-hidden="true">
+      <span style={{ width: "70%", height: "1.5rem" }} />
+      <span style={{ width: "35%" }} />
+      <span style={{ width: "100%" }} />
+      <span style={{ width: "85%" }} />
+      <span style={{ width: "100%", height: "0.5rem", marginTop: "auto" }} />
+      <span style={{ width: "45%" }} />
+    </div>
   );
 }

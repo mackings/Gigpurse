@@ -39,6 +39,16 @@ export function plural(n, word, many = `${word}s`) {
   return `${n} ${n === 1 ? word : many}`;
 }
 
+// The start of a long text, ending on a whole word. For cards, which grow to
+// fit what they show instead of cutting it off.
+export function excerpt(value, limit) {
+  const text = (value || "").trim().replace(/\s+/g, " ");
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit + 1);
+  const end = cut.lastIndexOf(" ");
+  return `${cut.slice(0, end > 0 ? end : limit).replace(/[\s.,;:!?–—-]+$/, "")}…`;
+}
+
 export function initials(name) {
   const parts = (name || "").trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";

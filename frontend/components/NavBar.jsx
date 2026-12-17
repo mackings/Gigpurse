@@ -1,5 +1,6 @@
 "use client";
 
+import { isJobBoardRoute } from "@/lib/job-routes";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -62,7 +63,7 @@ export default function NavBar() {
   // Signed-in visitors never see the homepage's hero, so they keep the regular bar there.
   const isHomeHero = pathname === "/" && !isAuthenticated;
   const isAuthPage = AUTH_ROUTES.includes(pathname);
-  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile");
+  const isPoster = isHomeHero || isAuthPage || ["/browse", "/pricing", "/onboarding"].includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname);
   const [isScrolled, setIsScrolled] = useState(false);
   useEffect(() => {
     if (!isPoster) return;

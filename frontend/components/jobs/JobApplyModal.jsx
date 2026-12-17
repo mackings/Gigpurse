@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { apiPost } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export default function JobApplyModal({ job, trigger, onApplied }) {
+export default function JobApplyModal({ job, trigger, onApplied, dialogClassName }) {
   const { user } = useCurrentUser();
   const portfolio = user?.musician_profile?.portfolio || [];
   const [open, setOpen] = useState(false);
@@ -58,7 +58,7 @@ export default function JobApplyModal({ job, trigger, onApplied }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={dialogClassName}>
         <DialogHeader>
           <DialogTitle>Apply to &quot;{job.title}&quot;</DialogTitle>
           <DialogDescription>Send a proposal and your price bid to the client.</DialogDescription>
@@ -101,15 +101,17 @@ export default function JobApplyModal({ job, trigger, onApplied }) {
                       type="button"
                       onClick={() => toggleItem(item.id)}
                       title={item.title}
+                      aria-label={item.title || "Portfolio piece"}
+                      aria-pressed={selected}
                       className={cn(
-                        "relative aspect-square rounded-lg overflow-hidden border-2 transition-colors",
-                        selected ? "border-primary" : "border-transparent hover:border-border"
+                        "relative aspect-square overflow-hidden border-2 transition-colors",
+                        selected ? "border-primary" : "border-border/40 hover:border-border"
                       )}
                     >
                       <MediaThumb item={item} className="rounded-none" />
                       {selected && (
                         <div className="absolute inset-0 bg-primary/30 flex items-center justify-center">
-                          <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center">
+                          <div className="w-6 h-6 bg-primary flex items-center justify-center">
                             <Check className="w-3 h-3 text-primary-foreground" />
                           </div>
                         </div>

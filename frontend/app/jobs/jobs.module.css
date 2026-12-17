@@ -1,0 +1,233 @@
+/* The job board, the panel a gig opens in, and a gig's own page. Colours and
+   type come from account.module.css (.page, .sheet, .dialog); cards start from
+   app/profile/tabs.module.css. */
+
+/* ---- Header: the tabs stand on its bottom edge and open into the page ---- */
+/* Room for the tabs even without them, so nothing moves once we know who's here. */
+.hero { display: flex; flex-direction: column; min-height: 19.5rem; }
+.crowd { mask-image: url("/brand/signup/crowd-wide.webp"); mask-size: cover; mask-position: 50% 0; }
+.tabs { position: relative; display: block; margin: auto calc(var(--edge) * -1) 0; padding-inline: calc(var(--edge) - 1.25rem); }
+.tabs [data-slot="tabs-list"] { display: flex; justify-content: flex-start; gap: 0; width: 100%; height: auto; padding: 0; border-radius: 0; background: none; }
+.tabs [data-slot="tabs-trigger"] { flex: none; gap: 0.5rem; height: auto; padding: 0.8125rem 1.25rem 0.9375rem; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--white); font-size: 1.1875rem; font-weight: 500; font-stretch: 85%; white-space: nowrap; cursor: pointer; transition: background-color 200ms ease; }
+.tabs [data-slot="tabs-trigger"]::after { content: none; }
+.tabs [data-slot="tabs-trigger"] svg { width: 1.125rem; height: 1.125rem; }
+.tabs [data-slot="tabs-trigger"][data-state="active"] { background: var(--paper); color: var(--ink); }
+.tabs [data-slot="tabs-trigger"]:focus-visible { outline: 3px solid var(--highlight); outline-offset: -5px; box-shadow: none; }
+.tabs [data-slot="tabs-trigger"][data-state="active"]:focus-visible { outline-color: var(--ink); }
+
+.body { padding: 1.75rem var(--edge) 5rem; }
+
+/* ---- Search and filters ---- */
+.controls { display: flex; gap: 0.75rem; max-width: 56rem; margin-bottom: 1.5rem; }
+.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding-inline: 1rem; border: 3px solid var(--ink); cursor: text; }
+.search svg { width: 1.375rem; height: 1.375rem; color: var(--ink); }
+.search input { flex: 1; min-width: 0; height: 3rem; background: none; outline: none; font-size: 1.125rem; }
+.search input::placeholder { color: var(--muted-foreground); opacity: 1; }
+.search:focus-within { box-shadow: 0 0 0 2px var(--ring); }
+.filtersButton { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.625rem; padding-inline: 1.25rem; border: 3px solid var(--ink); font-size: 1.25rem; font-weight: 500; font-stretch: 85%; line-height: 1; cursor: pointer; transition: background-color 200ms ease, color 200ms ease; }
+.filtersButton svg { width: 1.25rem; height: 1.25rem; }
+.filtersButton:is(:active, [data-state="open"]) { background: var(--ink); color: var(--ink-text); }
+.filtersButton:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.count { display: grid; place-items: center; min-width: 1.5rem; height: 1.5rem; background: var(--here); color: var(--black); font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.filtersButton:is(:hover, :active, [data-state="open"]) .count { background: var(--black); color: var(--white); }
+/* Seven filters: scroll inside rather than run off a short screen. */
+.popover { max-height: var(--radix-popover-content-available-height); overflow-y: auto; }
+:global(.dark) .popover input { color-scheme: dark; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+
+/* ---- Cards ---- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(27rem, 100%), 1fr)); gap: 1rem; animation: rise 450ms var(--out); }
+.card { font-size: 1rem; }
+.card[data-closed] { border-color: var(--muted-foreground); }
+.card[data-closed] .icon { background: var(--muted-foreground); color: var(--paper); }
+.cardTop { display: flex; align-items: flex-start; gap: 0.875rem; }
+.cardTop > div:nth-child(2) { flex: 1; min-width: 0; }
+.card h2 { font-size: 1.5rem; font-weight: 600; font-stretch: 75%; line-height: 1.12; overflow-wrap: anywhere; }
+.icon { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; background: var(--here); color: var(--black); }
+.icon svg { width: 1.375rem; height: 1.375rem; }
+.budget { margin-top: 0.1875rem; color: var(--ink); font-size: 1.5rem; font-weight: 600; font-stretch: 75%; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.budget small { color: var(--muted-foreground); font-size: 0.9375rem; font-weight: 400; font-stretch: 100%; }
+.save { width: 2.75rem; height: 2.75rem; border-radius: 0; color: var(--ink); cursor: pointer; }
+.save svg { width: 1.375rem; height: 1.375rem; }
+.save[aria-pressed="true"] { color: #dc2626; }
+.save:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+/* The star is gold on every page, in both themes. */
+.card .rating svg,
+.facts .rating svg { fill: #faaa1f; color: #faaa1f; }
+.rating strong { color: var(--foreground); font-weight: 600; font-variant-numeric: tabular-nums; }
+.about { overflow-wrap: anywhere; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.375rem; font-size: 0.9375rem; font-weight: 500; }
+.chips li { max-width: 100%; padding: 0.125rem 0.625rem 0.1875rem; background: var(--accent); overflow-wrap: anywhere; }
+.cardFoot { display: grid; gap: 0.75rem; margin-top: auto; padding-top: 0.25rem; }
+.note { flex: 1 1 12rem; }
+
+.skeleton { min-height: 17rem; }
+.skeleton > span { display: block; height: 1rem; background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+
+.failed { display: grid; justify-items: center; gap: 0.75rem; padding: 3rem 1rem; text-align: center; text-wrap: balance; }
+.failed h2 { color: var(--ink); font-size: 2.5rem; font-weight: 600; font-stretch: 75%; line-height: 1; }
+
+/* ---- Buttons ---- */
+.button,
+.apply,
+.application [data-slot="button"] { gap: 0.5rem; height: auto; min-height: 2.75rem; padding: 0.25rem 1rem 0.375rem; border: 2px solid var(--ink); border-radius: 0; background: transparent; box-shadow: none; color: var(--foreground); font-size: 1.0625rem; font-weight: 500; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
+.apply { width: 100%; min-height: 3.5rem; border-width: 3px; background: var(--teal); color: var(--white); font-size: 1.375rem; font-stretch: 85%; }
+:global(.dark) .apply { background: transparent; }
+.apply:disabled { background: transparent; color: var(--foreground); }
+:is(.button, .application [data-slot="button"]):active { background: var(--ink); color: var(--ink-text); }
+.apply:active { background: var(--highlight); color: var(--black); }
+:is(.button, .apply, .application [data-slot="button"]):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: none; }
+:is(.button, .apply, .application [data-slot="button"]) svg { width: 1.125rem; height: 1.125rem; }
+
+/* ---- A gig's details: the side panel, and its own page ---- */
+.sheet { border: 0; border-radius: 0; background: var(--paper); color: var(--foreground); font-size: 1rem; line-height: 1.45; }
+.sheet svg { flex: none; }
+/* The little handle floats over the teal. */
+.sheet > div:first-child { position: absolute; z-index: 1; left: 50%; margin-top: 0.5rem; translate: -50% 0; border-radius: 0; background: rgb(255 255 255 / 0.6); }
+.sheet [data-slot="sheet-close"] { top: 0.875rem; right: 0.875rem; width: 2.75rem; height: 2.75rem; border-radius: 0; background: var(--panel); color: var(--white); cursor: pointer; }
+.sheet [data-slot="sheet-close"] svg { width: 1.375rem; height: 1.375rem; }
+.sheet [data-slot="sheet-close"]:focus-visible { outline: 3px solid var(--highlight); outline-offset: -3px; }
+.sheetMessage { flex: 1; display: grid; place-items: center; min-height: 24rem; padding: 4rem 1.5rem; }
+/* Nothing teal behind the close button until the gig is here. */
+.sheet:has(.sheetMessage) [data-slot="sheet-close"] { background: var(--teal); }
+.panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+.panelHead,
+.jobHero { display: grid; justify-items: start; align-content: start; background: var(--teal); color: var(--white); }
+.panelHead { gap: 0.875rem; padding: 1.5rem; }
+.jobHero { gap: 1.125rem; padding-bottom: 2.25rem; }
+.titleRow { display: flex; align-items: flex-start; gap: 1rem; max-width: 100%; }
+.panelHead .titleRow { width: 100%; padding-right: 3.25rem; }
+.titleRow :is(h1, h2) { min-width: 0; color: var(--highlight); font-weight: 700; font-stretch: 75%; line-height: 1; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.titleRow h1 { font-size: clamp(2.5rem, 4.6vw, 4.5rem); line-height: 0.95; text-wrap: balance; }
+.titleRow h2 { flex: 1; font-size: 2rem; }
+.titleRow .save { color: var(--white); }
+.titleRow .save[aria-pressed="true"] svg { color: var(--highlight); }
+.jobHero .titleRow,
+.jobHero .headMeta,
+.jobHero .escrow { max-width: 58vw; }
+.headMeta { display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; }
+.headMeta > *,
+.escrow { display: inline-flex; align-items: center; gap: 0.375rem; }
+.headMeta a { font-weight: 500; text-decoration: underline 2px; text-underline-offset: 0.2em; }
+.headMeta a:focus-visible { outline: 3px solid var(--highlight); outline-offset: 3px; }
+:is(.headMeta, .escrow) svg { width: 1.125rem; height: 1.125rem; }
+.escrow { align-items: flex-start; font-weight: 500; }
+.escrow svg { margin-top: 0.125rem; color: var(--highlight); }
+
+.stacked { display: grid; gap: 2rem; padding: 1.5rem; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem); grid-template-rows: auto 1fr; gap: 1.5rem clamp(2rem, 5vw, 5rem); padding: 2rem var(--edge) 5rem; }
+.split .sections { grid-area: 1 / 1 / 3 / 2; }
+.split .offer { padding: 1.25rem; border: 2px solid var(--ink); }
+.offer,
+.sections,
+.aside { display: grid; align-content: start; gap: 1.25rem; min-width: 0; }
+.sections { gap: 2.25rem; }
+:is(.sections, .aside) h3 { margin-bottom: 0.5rem; color: var(--ink); font-size: 1.75rem; font-weight: 600; font-stretch: 75%; line-height: 1.05; }
+.summary { max-width: 65ch; white-space: pre-line; overflow-wrap: anywhere; }
+.split .sections { font-size: 1.125rem; }
+.split .sections h3 { font-size: clamp(2rem, 3vw, 2.75rem); }
+
+.specs > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.625rem; border-bottom: 1.5px solid var(--accent); }
+.specs > div:first-child { padding-top: 0; }
+.specs dt { display: flex; align-items: center; gap: 0.5rem; color: var(--muted-foreground); }
+.specs svg { width: 1.125rem; height: 1.125rem; color: var(--ink); }
+.specs dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+.application { display: grid; gap: 0.75rem; padding: 1rem; border: 2px solid var(--ink); }
+.split .application { padding: 0; border: 0; }
+.application header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+.application h3 { color: var(--ink); font-size: 1.5rem; font-weight: 600; font-stretch: 75%; line-height: 1.1; }
+.application strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.aside .button { justify-self: start; }
+.client { display: grid; gap: 0.875rem; padding: 1.25rem; border: 2px solid var(--ink); }
+.client h3 { margin: 0; }
+.client h4 { font-weight: 600; }
+.clientName { font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.facts { display: grid; gap: 0.375rem; }
+.facts li { display: flex; align-items: center; gap: 0.5rem; }
+.facts svg { width: 1.125rem; height: 1.125rem; color: var(--ink); }
+.hires { display: grid; gap: 0.5rem; }
+.hires li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.75rem; background: var(--accent); overflow-wrap: anywhere; }
+.hires li p:first-child { font-weight: 500; }
+.hires li p + p,
+.hires span { font-size: 0.9375rem; }
+.hires span { flex: none; text-transform: capitalize; }
+
+@media (hover: hover) and (pointer: fine) {
+  .tabs [data-slot="tabs-trigger"]:not([data-state="active"]):hover { background: rgb(255 255 255 / 0.15); color: var(--white); }
+  .filtersButton:hover { background: var(--ink); color: var(--ink-text); }
+  .save:hover { background: var(--accent); }
+  .titleRow .save:hover { background: rgb(255 255 255 / 0.15); color: var(--white); }
+  :is(.button, .application [data-slot="button"]):not(:disabled):hover { background: var(--ink); color: var(--ink-text); }
+  .apply:not(:disabled):hover { background: var(--highlight); color: var(--black); }
+  .sheet [data-slot="sheet-close"]:hover { background: var(--highlight); color: var(--black); }
+}
+
+@keyframes rise { from { transform: translateY(1.25rem); opacity: 0; } }
+@keyframes pulse { 50% { opacity: 0.5; } }
+
+@media (min-width: 60.01rem) {
+  .split > .offer { position: sticky; top: 5.5rem; z-index: 1; background: var(--paper); }
+}
+@media (max-width: 60rem) {
+  .split { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 2.25rem; }
+  .split .sections { grid-area: auto; }
+}
+
+/* ---- Phones: the shared sizes in globals.css ---- */
+@media (max-width: 40rem) {
+  .hero { min-height: 15.5rem; }
+  /* All four at once: equal cells, names only. */
+  .tabs { padding-inline: 0; background: var(--panel); }
+  .tabs [data-slot="tabs-list"] { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tabs [data-slot="tabs-trigger"] { min-height: 3.5rem; padding: 0.375rem 0.25rem 0.5rem; font-size: var(--m-name); font-stretch: 75%; line-height: 1.1; white-space: normal; }
+  .tabs [data-slot="tabs-trigger"] svg { display: none; }
+  .body { padding: 1.25rem 0.75rem 4rem; }
+  .controls { gap: 0.5rem; margin-bottom: 1rem; }
+  .search { gap: 0.5rem; padding-inline: 0.75rem; }
+  .search input { height: 2.75rem; font-size: var(--m-field); }
+  .filtersButton { gap: 0.5rem; padding-inline: 0.875rem; font-size: var(--m-name); }
+  .count { min-width: 1.375rem; height: 1.375rem; font-size: var(--m-small); }
+  .grid { gap: 0.75rem; }
+  .card { font-size: var(--m-small); }
+  .card h2,
+  .budget { font-size: var(--m-name); line-height: 1.2; }
+  .budget small,
+  .chips { font-size: var(--m-fine); }
+  .cardTop { gap: 0.75rem; }
+  .icon { width: 2.5rem; height: 2.5rem; }
+  .cardTop .save { margin: -0.25rem -0.375rem 0 0; }
+  .failed h2 { font-size: var(--m-title); }
+
+  .sheet { font-size: var(--m-body); }
+  .panelHead { gap: 0.625rem; padding: 1.5rem 1.25rem 1.25rem; }
+  .titleRow { gap: 0.75rem; }
+  .titleRow :is(h1, h2) { font-size: var(--m-title); line-height: 1.05; }
+  .jobHero { gap: 0.875rem; padding-bottom: 1.5rem; }
+  .jobHero .titleRow,
+  .jobHero .headMeta,
+  .jobHero .escrow { max-width: 100%; }
+  /* A long title needs the width the artwork had. */
+  .jobHero > div[aria-hidden] { display: none; }
+  .headMeta,
+  .escrow { font-size: var(--m-small); }
+  .stacked { gap: 1.75rem; padding: 1.25rem; }
+  .split { gap: 1.75rem; padding: 1.25rem var(--edge) 4rem; }
+  .split .sections { font-size: var(--m-body); }
+  :is(.sections, .split .sections, .aside) h3,
+  .application h3 { font-size: var(--m-subtitle); }
+  .clientName { font-size: var(--m-field); }
+  .hires li p + p,
+  .hires span { font-size: var(--m-fine); }
+  .apply { min-height: 3.25rem; font-size: var(--m-name); }
+  .button,
+  .application [data-slot="button"] { font-size: var(--m-body); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid,
+  .skeleton > span { animation: none; }
+  .sheet * { transition: none; }
+}

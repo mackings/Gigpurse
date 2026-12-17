@@ -1,6 +1,7 @@
-/* Account settings, every tab. White and deep teal in light mode with orange as
+/* Account settings, every tab; the job board shares its look. White and deep teal in light mode with orange as
    the accent; jet black, teal and amber in dark mode. */
 .page,
+.sheet,
 .dialog {
   --orange: #ec5e10;
   --teal: #104e43;
@@ -34,7 +35,7 @@
   --primary: var(--teal);
   --primary-foreground: var(--white);
 }
-:global(.dark) :is(.page, .dialog) {
+:global(.dark) :is(.page, .sheet, .dialog) {
   --paper: var(--black);
   --ink: var(--amber);
   --ink-text: var(--black);

@@ -162,23 +162,24 @@ export function ApplicationActions({ application, size = "sm", onChanged, dialog
   );
 }
 
-// The talent's application at a glance, with the actions above.
-export default function MyApplicationCard({ application, onChanged }) {
+// The talent's application at a glance, with the actions above. Shown on a
+// gig's details, which set its colours.
+export default function MyApplicationCard({ application, onChanged, className, dialogClassName }) {
   const shortlisted = application.status === "shortlisted";
   return (
-    <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-semibold text-foreground">Your application</p>
-        <span className="text-sm text-muted-foreground">
-          Bid <span className="font-semibold text-foreground tabular-nums">{formatMoney(application.price_bid)}</span>
-        </span>
-      </div>
-      <p className="text-sm text-foreground whitespace-pre-line line-clamp-4">{application.proposal}</p>
-      <p className="text-xs text-muted-foreground">
+    <div className={className}>
+      <header>
+        <h3>Your application</h3>
+        <p>
+          Bid <strong>{formatMoney(application.price_bid)}</strong>
+        </p>
+      </header>
+      <p className="whitespace-pre-line wrap-anywhere">{application.proposal}</p>
+      <p>
         {shortlisted ? "The client has shortlisted you." : "Waiting for the client to decide."}
         {application.edited_at ? " Edited." : ""}
       </p>
-      {canChangeApplication(application) && <ApplicationActions application={application} onChanged={onChanged} />}
+      {canChangeApplication(application) && <ApplicationActions application={application} onChanged={onChanged} dialogClassName={dialogClassName} />}
     </div>
   );
 }

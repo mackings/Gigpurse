@@ -27,7 +27,8 @@ export default function SaveJobButton({ jobId, saved, className }) {
         mutation.mutate();
       }}
       disabled={mutation.isPending}
-      aria-label={saved ? "Unsave job" : "Save job"}
+      aria-pressed={!!saved}
+      aria-label="Save job"
       title={saved ? "Unsave job" : "Save job"}
       className={cn(
         "shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-colors disabled:opacity-50",

@@ -5,12 +5,11 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import IconBadge from "@/components/ui/icon-badge";
+import JobIcon from "@/components/jobs/JobIcon";
 import SaveJobButton from "@/components/jobs/SaveJobButton";
 import JobApplyModal from "@/components/jobs/JobApplyModal";
 import { instrumentIcon } from "@/lib/instrument-icons";
-import { cn, formatMoney, plural, postedAgo, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
+import { formatMoney, plural, postedAgo, JOB_DURATION_LABELS, JOB_EXPERIENCE_LABELS, JOB_PROJECT_TYPE_LABELS } from "@/lib/utils";
 import {
   MapPin,
   Banknote,
@@ -29,6 +28,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import MyApplicationCard from "@/components/jobs/MyApplicationCard";
+import { posterFont } from "@/lib/poster-font";
+import account from "@/components/account/account.module.css";
+import styles from "@/app/jobs/jobs.module.css";
+
+// Popups opened from here render outside the page, so they bring its look along.
+const dialogClassName = `${account.dialog} ${posterFont.className}`;
 
 // A vertical label/value list rather than a fixed grid of tiles — any subset
 // of rows can be present (budget always is, duration/experience/project type
@@ -37,17 +42,17 @@ function SpecList({ items }) {
   const rows = items.filter((row) => row.value);
   if (!rows.length) return null;
   return (
-    <div>
+    <dl className={styles.specs}>
       {rows.map((row) => (
-        <div key={row.label} className="flex items-center justify-between gap-3 py-2.5 border-b border-border/60 last:border-0">
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <row.icon className="w-3.5 h-3.5" />
+        <div key={row.label}>
+          <dt>
+            <row.icon aria-hidden="true" />
             {row.label}
-          </span>
-          <span className="text-sm font-semibold text-foreground text-right">{row.value}</span>
+          </dt>
+          <dd>{row.value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -56,9 +61,8 @@ function CopyLinkButton({ jobId }) {
   return (
     <Button
       type="button"
-      variant="ghost"
-      size="sm"
-      className="gap-1.5 text-muted-foreground hover:text-foreground -ml-3"
+      variant="outline"
+      className={styles.button}
       onClick={() => {
         const url = `${window.location.origin}/jobs/${jobId}`;
         navigator.clipboard.writeText(url).then(() => {
@@ -67,7 +71,7 @@ function CopyLinkButton({ jobId }) {
         });
       }}
     >
-      {copied ? <Check className="w-3.5 h-3.5 text-status-success" /> : <Link2 className="w-3.5 h-3.5" />}
+      {copied ? <Check aria-hidden="true" /> : <Link2 aria-hidden="true" />}
       {copied ? "Link copied" : "Copy job link"}
     </Button>
   );
@@ -75,68 +79,62 @@ function CopyLinkButton({ jobId }) {
 
 function ClientCard({ client }) {
   return (
-    <Card>
-      <div className="px-(--card-spacing)">
-        <h3 className="font-semibold text-foreground mb-3 flex items-center gap-1.5">
-          <ShieldCheck className="w-4 h-4 text-primary" />
-          About the client
-        </h3>
-        <div className="space-y-2 text-sm">
-          <p className="font-medium text-foreground">{client.company_name || client.name}</p>
-          {client.location && (
-            <p className="text-muted-foreground flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" />
-              {client.location}
-            </p>
-          )}
-          {client.member_since && (
-            <p className="text-muted-foreground flex items-center gap-1.5">
-              <CalendarDays className="w-3.5 h-3.5" />
-              Member since {new Date(client.member_since).toLocaleDateString(undefined, { year: "numeric", month: "long" })}
-            </p>
-          )}
-          <p className="text-muted-foreground flex items-center gap-1.5">
-            <Star className="w-3.5 h-3.5 text-status-warning fill-status-warning" />
-            {client.review_count > 0 ? client.rating.toFixed(1) : "New"}
-            <span>· {plural(client.review_count || 0, "review")}</span>
-          </p>
-        </div>
-
-        <div className="mt-3">
-          <SpecList
-            items={[
-              { icon: Briefcase, label: "Jobs posted", value: client.jobs_posted },
-              { icon: Layers, label: "Open jobs", value: client.open_jobs },
-              { icon: TrendingUp, label: "Hire rate", value: client.jobs_posted > 0 ? `${client.hire_rate.toFixed(0)}%` : null },
-              { icon: Banknote, label: "Total spent", value: client.total_spent > 0 ? formatMoney(client.total_spent) : null },
-            ]}
-          />
-        </div>
-
-        {client.recent_hires?.length > 0 && (
-          <div className="mt-4">
-            <p className="text-xs font-medium text-muted-foreground mb-2">Recently hired talent</p>
-            <div className="space-y-2">
-              {client.recent_hires.map((h, i) => (
-                <div key={i} className="flex items-center justify-between gap-2 text-sm rounded-lg bg-muted/30 px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="text-foreground font-medium truncate">{h.musician_name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{h.job_title}</p>
-                  </div>
-                  <span className="text-xs text-muted-foreground shrink-0 capitalize">{h.status}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+    <section className={styles.client}>
+      <h3>About the client</h3>
+      <p className={styles.clientName}>{client.company_name || client.name}</p>
+      <ul className={styles.facts}>
+        <li className={styles.rating}>
+          <Star aria-hidden="true" />
+          <strong>{client.review_count > 0 ? client.rating.toFixed(1) : "New"}</strong>
+          <span>· {plural(client.review_count || 0, "review")}</span>
+        </li>
+        {client.location && (
+          <li>
+            <MapPin aria-hidden="true" />
+            {client.location}
+          </li>
         )}
-      </div>
-    </Card>
+        {client.member_since && (
+          <li>
+            <CalendarDays aria-hidden="true" />
+            Member since {new Date(client.member_since).toLocaleDateString(undefined, { year: "numeric", month: "long" })}
+          </li>
+        )}
+      </ul>
+
+      <SpecList
+        items={[
+          { icon: Briefcase, label: "Jobs posted", value: client.jobs_posted },
+          { icon: Layers, label: "Open jobs", value: client.open_jobs },
+          { icon: TrendingUp, label: "Hire rate", value: client.jobs_posted > 0 ? `${client.hire_rate.toFixed(0)}%` : null },
+          { icon: Banknote, label: "Total spent", value: client.total_spent > 0 ? formatMoney(client.total_spent) : null },
+        ]}
+      />
+
+      {client.recent_hires?.length > 0 && (
+        <>
+          <h4>Recently hired talent</h4>
+          <ul className={styles.hires}>
+            {client.recent_hires.map((h, i) => (
+              <li key={i}>
+                <div>
+                  <p>{h.musician_name}</p>
+                  <p>{h.job_title}</p>
+                </div>
+                <span>{h.status}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
 // Renders in two contexts: a narrow slide-out Sheet from the job board
 // (layout="stacked", the default) and the full standalone /jobs/[id] page
-// (layout="split", a wider two-column treatment with a sticky sidebar).
+// (layout="split", a wider two-column treatment with a sticky sidebar, where
+// `back` is the page's way back).
 export default function JobDetailContent({
   job,
   currentUser,
@@ -147,6 +145,7 @@ export default function JobDetailContent({
   onApplied,
   showOpenInNewWindow = false,
   layout = "stacked",
+  back,
 }) {
   const queryClient = useQueryClient();
   const isMusician = currentUser?.role === "musician";
@@ -165,72 +164,84 @@ export default function JobDetailContent({
     onError: (err) => toast.error(err.message),
   });
 
+  const Title = isSplit ? "h1" : "h2";
+  const posted = postedAgo(job.created_at);
+
   const header = (
-    <div>
-      <div className="flex items-start gap-4">
-        <IconBadge icon={instrumentIcon(job.instrument)} color={isClosed ? "bg-muted-foreground" : "bg-primary"} size={isSplit ? "lg" : "md"} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <h2 className={cn("font-bold text-foreground leading-snug", isSplit ? "text-2xl sm:text-3xl" : "text-lg")}>{job.title}</h2>
-            {isMusician && !isClosed && <SaveJobButton jobId={job.id} saved={saved} className="shrink-0" />}
-          </div>
-          <div className="flex items-center gap-3 flex-wrap mt-1.5 text-sm text-muted-foreground">
-            {postedAgo(job.created_at) && (
-              <span className="flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                {postedAgo(job.created_at)}
-              </span>
-            )}
-            {job.location && (
-              <span className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                {job.location}
-              </span>
-            )}
-            {showOpenInNewWindow && (
-              <Link href={`/jobs/${job.id}`} target="_blank" className="flex items-center gap-1 text-primary hover:underline">
-                Open in a new window
-                <ExternalLink className="w-3 h-3" />
-              </Link>
-            )}
-          </div>
-        </div>
-      </div>
-      {job.status === "open" && (
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-status-success/10 text-status-success px-3 py-1 text-xs font-medium">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          Escrow-protected: the client pays into escrow when they hire, before work starts
+    <header className={isSplit ? `${account.hero} ${styles.jobHero}` : styles.panelHead}>
+      {isSplit && (
+        <div className={account.art} aria-hidden="true">
+          <span className={account.mark} />
+          <span className={`${account.performers} ${styles.crowd}`} />
         </div>
       )}
-    </div>
+      {back}
+      <div className={styles.titleRow}>
+        <JobIcon icon={instrumentIcon(job.instrument)} />
+        <Title>{job.title}</Title>
+        {isMusician && !isClosed && <SaveJobButton jobId={job.id} saved={saved} className={styles.save} />}
+      </div>
+      <div className={styles.headMeta}>
+        {posted && (
+          <span>
+            <Clock aria-hidden="true" />
+            {posted}
+          </span>
+        )}
+        {job.location && (
+          <span>
+            <MapPin aria-hidden="true" />
+            {job.location}
+          </span>
+        )}
+        {showOpenInNewWindow && (
+          <Link href={`/jobs/${job.id}`} target="_blank">
+            Open in a new window
+            <ExternalLink aria-hidden="true" />
+          </Link>
+        )}
+      </div>
+      {job.status === "open" && (
+        <p className={styles.escrow}>
+          <ShieldCheck aria-hidden="true" />
+          Escrow-protected: the client pays into escrow when they hire, before work starts
+        </p>
+      )}
+    </header>
   );
 
   const applyCta = isOwner ? (
     job.status === "pending_funding" ? (
-      <Button className="w-full" onClick={() => goLiveMutation.mutate()} disabled={goLiveMutation.isPending}>
-        {goLiveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Go live"}
+      <Button className={styles.apply} onClick={() => goLiveMutation.mutate()} disabled={goLiveMutation.isPending}>
+        {goLiveMutation.isPending ? <Loader2 className="animate-spin" aria-label="Going live" /> : "Go live"}
       </Button>
     ) : (
-      <p className="text-sm text-muted-foreground text-center">This is your gig posting.</p>
+      <p>This is your gig posting.</p>
     )
   ) : isMusician ? (
     isClosed ? (
-      <Button disabled className="w-full">
+      <Button disabled className={styles.apply}>
         No longer available
       </Button>
     ) : myApplication && (myApplication.status === "pending" || myApplication.status === "shortlisted") ? (
-      <MyApplicationCard application={{ ...myApplication, job: { status: job.status, title: job.title } }} onChanged={onApplied} />
+      <MyApplicationCard
+        application={{ ...myApplication, job: { status: job.status, title: job.title } }}
+        onChanged={onApplied}
+        className={styles.application}
+        dialogClassName={dialogClassName}
+      />
     ) : alreadyApplied ? (
-      <Button disabled variant="outline" className="w-full">
+      <Button disabled className={styles.apply}>
         Applied
       </Button>
     ) : (
-      <JobApplyModal job={job} trigger={<Button className="w-full">Apply now</Button>} onApplied={onApplied} />
+      <JobApplyModal job={job} trigger={<Button className={styles.apply}>Apply now</Button>} onApplied={onApplied} dialogClassName={dialogClassName} />
     )
   ) : !isAuthenticated ? (
-    <Link href="/login" className="block">
-      <Button className="w-full">Log in to apply</Button>
-    </Link>
+    // Back to this gig once they've logged in.
+    <Button asChild className={styles.apply}>
+      <Link href={`/login?next=${encodeURIComponent(isSplit ? `/jobs/${job.id}` : `/jobs?job=${job.id}`)}`}>Log in to apply</Link>
+    </Button>
   ) : null;
 
   const specs = (
@@ -245,68 +256,45 @@ export default function JobDetailContent({
   );
 
   const body = (
-    <>
-      <div>
-        <h3 className="font-semibold text-foreground mb-2">Summary</h3>
-        <p className="text-sm text-foreground whitespace-pre-line leading-relaxed">{job.description}</p>
-      </div>
+    <div className={styles.sections}>
+      <section>
+        <h3>Summary</h3>
+        <p className={styles.summary}>{job.description}</p>
+      </section>
 
       {skills.length > 0 && (
-        <div>
-          <h3 className="font-semibold text-foreground mb-2">Skills and experience</h3>
-          <div className="flex flex-wrap gap-1.5">
+        <section>
+          <h3>Skills and experience</h3>
+          <ul className={styles.chips}>
             {skills.map((s) => (
-              <span key={s} className="text-xs font-medium bg-muted text-foreground rounded-full px-2.5 py-1">
-                {s}
-              </span>
+              <li key={s}>{s}</li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
-      <div>
-        <h3 className="font-semibold text-foreground mb-2">Activity on this gig</h3>
-        <p className="text-sm text-muted-foreground">
-          {job.application_count === 1 ? "1 proposal submitted" : `${job.application_count || 0} proposals submitted`}
-        </p>
-      </div>
-    </>
+      <section>
+        <h3>Activity on this gig</h3>
+        <p>{plural(job.application_count || 0, "proposal")} submitted</p>
+      </section>
+    </div>
   );
 
-  if (isSplit) {
-    return (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-        <div className="lg:col-span-2 space-y-8">
-          {header}
-          {body}
+  // Apply comes right under the specs in both layouts, and ahead of the long
+  // description on phones, so it's never missed at the end of a scroll.
+  return (
+    <div className={isSplit ? undefined : styles.panel}>
+      {header}
+      <div className={isSplit ? styles.split : styles.stacked}>
+        <div className={styles.offer}>
+          {specs}
+          {applyCta}
         </div>
-        <div className="space-y-6 lg:sticky lg:top-24">
-          <Card>
-            <div className="px-(--card-spacing) space-y-4">
-              {specs}
-              {applyCta}
-            </div>
-          </Card>
+        {body}
+        <div className={styles.aside}>
           {job.client && <ClientCard client={job.client} />}
           <CopyLinkButton jobId={job.id} />
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col overflow-y-auto">
-      <div className="p-4 sm:p-5 space-y-6">
-        {header}
-        {specs}
-        {/* Apply sits right under the specs, same as the split layout's
-            sidebar — not after "About the client", which can run long
-            enough that the action was easy to miss without scrolling past
-            it entirely. */}
-        {applyCta}
-        {body}
-        {job.client && <ClientCard client={job.client} />}
-        <CopyLinkButton jobId={job.id} />
       </div>
     </div>
   );

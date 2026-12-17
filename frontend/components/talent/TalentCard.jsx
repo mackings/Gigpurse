@@ -1,18 +1,10 @@
 import Link from "next/link";
 import { MapPin, Music, Star, ArrowRight, ShieldCheck } from "lucide-react";
-import { formatMoney, initials } from "@/lib/utils";
+import { excerpt, formatMoney, initials } from "@/lib/utils";
 import styles from "./TalentCard.module.css";
 
-// Enough of the bio to get a feel for them, ending on a whole word. The rest is
-// on their profile, so a long one never stretches the card.
+// Enough of the bio to get a feel for them. The rest is on their profile.
 const BIO_LIMIT = 100;
-function shortBio(bio) {
-  const text = bio.trim().replace(/\s+/g, " ");
-  if (text.length <= BIO_LIMIT) return text;
-  const cut = text.slice(0, BIO_LIMIT + 1);
-  const end = cut.lastIndexOf(" ");
-  return `${cut.slice(0, end > 0 ? end : BIO_LIMIT).replace(/[\s.,;:!?–—-]+$/, "")}…`;
-}
 
 // A musician in Browse Talent: who they are, what they play, what they charge,
 // and that booking them is paid through escrow.
@@ -81,7 +73,7 @@ export default function TalentCard({ musician, index = 0 }) {
             {mp.experience_years > 0 && <span className={styles.years}>{mp.experience_years}+ yrs</span>}
           </div>
 
-          {musician.bio && <p className={styles.bio}>{shortBio(musician.bio)}</p>}
+          {musician.bio && <p className={styles.bio}>{excerpt(musician.bio, BIO_LIMIT)}</p>}
 
           {(genres.length > 0 || instrument) && (
             <ul className={styles.plays}>

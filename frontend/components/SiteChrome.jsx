@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import NavBar from "@/components/NavBar";
 import Footer from "@/components/Footer";
+import { isJobBoardRoute } from "@/lib/job-routes";
 import { AUTH_ROUTES } from "@/components/auth/auth-routes";
 
 const NO_CHROME_ROUTES = ["/role-selection"];
@@ -22,7 +23,7 @@ export function hasInAppHistory() {
 
 export default function SiteChrome({ children }) {
   const pathname = usePathname();
-  const isRedesigned = REDESIGNED_ROUTES.includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile");
+  const isRedesigned = REDESIGNED_ROUTES.includes(pathname) || pathname.startsWith("/talent/") || pathname.startsWith("/profile") || isJobBoardRoute(pathname);
   const showChrome = !NO_CHROME_ROUTES.includes(pathname);
   const showFooter =
     PUBLIC_ROUTES_WITH_FOOTER.includes(pathname) || pathname.startsWith("/talent/");
